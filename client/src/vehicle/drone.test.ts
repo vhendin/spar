@@ -98,6 +98,8 @@ describe('scouting drone', () => {
     fly(d, 1.5, none);
     expect(d.warning(roof)).toBeNull();
     d.p.z = roof.z + DRONE.range - 100;
+    // A full battery gives out before the range does: more charge, to reach it.
+    d.battery = 10 * DRONE.battery;
     expect(d.warning(roof)).toBe('range');
     d.p.z = roof.z + 100;
     d.battery = d.needed(roof) + 10;
@@ -179,10 +181,10 @@ describe('scouting drone', () => {
     d.key(roof, 0, 0);
     expect(d.flown).toBe(false);
     expect(d.out).toBe(true);
-    // The vehicle drives off along +x at 10 m/s.
+    // The vehicle drives off along +x at 5 m/s, slower than it flies home.
     const moving = { ...roof };
     for (let i = 0; i < 60 * 120 && d.out; i++) {
-      moving.x += 10 / 60;
+      moving.x += 5 / 60;
       d.step(1 / 60, none, moving, flat);
     }
     expect(d.state).toBe('docked');

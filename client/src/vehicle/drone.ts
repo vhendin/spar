@@ -44,8 +44,8 @@ export const DRONE = {
   /** Closest to the ground it comes, and highest above it, metres. */
   floor: 1.5,
   ceiling: 150,
-  /** Speed going home, metres a second (54 km/h): a vehicle driving away faster leaves it behind. */
-  homeSpeed: 15,
+  /** Speed going home, metres a second (36 km/h): a vehicle driving away faster leaves it behind. */
+  homeSpeed: 10,
   /** Fastest over the ground it can go at all, metres a second (65 km/h), as when catching a roof. */
   top: 18,
   /** Coming home, it takes up the vehicle's speed between these distances (none further out), metres. */

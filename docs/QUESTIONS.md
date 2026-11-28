@@ -94,6 +94,11 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   and on a low battery it comes down. **Open:** the speeds, once tried; the battery's "time
   to come home" still assumes a vehicle standing still, so driving off it runs out without
   having turned home earlier (on purpose, for now).
+- **Then tried (2026-11-28, the user):** at almost 100 km/h it still "kind of caught up".
+  Simulated, it did fall behind, but only 13 m a second: after 10 s it is 130 m back and in
+  sight, and on a winding road it flies straight across the bends. **Decided:** it flies home
+  at 36 km/h (10 m/s), so brisk driving on a track leaves it behind. Flown out at full speed
+  it now has to turn back at about 650 m.
 - **Then asked (2026-11-28, the user):** the battery left as a percentage, not time, so the
   driver has to work out how far it gets. **Done:** "battery 64%" in the drone's readout,
   flying and (new) flying home, instead of "battery 1:17".
