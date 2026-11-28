@@ -12,6 +12,7 @@ import { paintGround, summits, type MapRasters, type Summit } from './mapImage';
 import type { Finds } from '../finds';
 import { TRAIL_WORDS, Trails, trailEnds, type Checkpoint, type Course, type TrailEnd } from '../trails';
 import { formatDuration } from '../trips';
+import { DRONE } from '../vehicle/drone';
 import { SeenGrid } from './seen';
 import { headingAt, type StartStore } from './starts';
 import { builder, closeButton, coarsePointer } from './dom';
@@ -74,6 +75,8 @@ export interface MapActions {
     shared(): { destination: Destination; by: string | null } | null;
     share(d: Destination | null): void;
   };
+  /** Sends the drone on recon to circle `d` (only offered within its reach). */
+  sendDrone?(d: Destination): void;
   /** Puts the vehicle down at a start point. */
   travel(spawn: Pick<Spawn, 'name' | 'x' | 'z' | 'heading'>): void;
   close(): void;
@@ -91,6 +94,10 @@ export interface MapState {
   others?: OtherMarker[];
   /** Drones lying where they came down, ours and others', to be picked up. */
   drones?: { x: number; z: number; name: string }[];
+  /** Our drone: how far from the vehicle a recon reaches now, or why none can go (out, charging, lost). */
+  drone?: { reach: number; why: string | null };
+  /** Our drone in the air, and the spot it circles on recon. */
+  droneOut?: { x: number; z: number; target: { x: number; z: number } | null };
 }
 
 /** Another driver's vehicle on the map. */
@@ -120,6 +127,25 @@ function droneMark(c: CanvasRenderingContext2D, x: number, y: number, k: number)
   c.moveTo(4, -4);
   c.lineTo(-4, 4);
   c.lineWidth = 1.6;
+  c.stroke();
+  c.restore();
+}
+
+/** Our drone in the air: a small mustard diamond. */
+function droneFlying(c: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  c.fillStyle = '#c9a44a';
+  c.strokeStyle = '#1c2230';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(0, -7);
+  c.lineTo(7, 0);
+  c.lineTo(0, 7);
+  c.lineTo(-7, 0);
+  c.closePath();
+  c.fill();
   c.stroke();
   c.restore();
 }
@@ -618,11 +644,15 @@ export class MapScreen {
       }
     }
 
-    // Downed drones within the window.
+    // Downed drones within the window, and ours in the air.
     for (const d of state.drones ?? []) {
       const [dx, dy] = at(d.x, d.z);
       if (Math.hypot(dx - half, dy - half) > half - 8) continue;
       droneMark(c, dx, dy, 0.8);
+    }
+    if (state.droneOut) {
+      const [dx, dy] = at(state.droneOut.x, state.droneOut.z);
+      if (Math.hypot(dx - half, dy - half) <= half - 8) droneFlying(c, dx, dy, 0.8);
     }
 
     // The other drivers within the window, turned like the map, with their names.
@@ -848,6 +878,8 @@ export class MapScreen {
     add('span', d ? d.name : 'None. Click the map, or pick one below.', row, d ? 'name' : 'none');
     add('span', '', row, 'distance');
     if (d) button('Clear', () => this.choose(null), row);
+    if (this.actions.sendDrone) add('div', '', box, 'drone-send');
+    this.droneShown = '';
     this.updateDistance();
     // Going there together: a destination shared with everyone in the region shows beside
     // each driver's own, in blue. Sharing another replaces it; nobody's own is touched.
@@ -1002,6 +1034,32 @@ export class MapScreen {
     const el = this.side.querySelector('.distance');
     const d = this.state.destination;
     if (el) el.textContent = d ? formatDistance(Math.hypot(d.x - this.state.x, d.z - this.state.z)) : '';
+    this.renderDroneSend();
+  }
+
+  /** Under the destination: send the drone there, or why it cannot go (redrawn as that changes). */
+  private droneShown = '';
+  private renderDroneSend(): void {
+    const box = this.side.querySelector<HTMLDivElement>('.drone-send');
+    const send = this.actions.sendDrone;
+    if (!box || !send) return;
+    const d = this.state.destination;
+    const st = this.state.drone;
+    let why: string | null = null;
+    if (!d || !st) why = '';
+    else if (st.why) why = st.why;
+    else {
+      const far = Math.hypot(d.x - this.state.x, d.z - this.state.z);
+      if (far > st.reach) why = `Too far for the drone: it reaches ${formatDistance(st.reach)} now`;
+    }
+    const key = `${d?.name ?? ''}|${d?.x ?? ''}|${why ?? 'go'}`;
+    if (key === this.droneShown) return;
+    this.droneShown = key;
+    box.replaceChildren();
+    if (why === '') return;
+    const { add, button } = builder(box);
+    if (why === null) button('Send the drone here', () => send(d!), box);
+    else add('span', why, box, 'note');
   }
 
   private draw(w: number, h: number): void {
@@ -1297,6 +1355,32 @@ export class MapScreen {
       const [dx, dy] = this.toScreen(d.x, d.z);
       droneMark(c, dx, dy, 1);
       label(d.name, dx, dy - 18, '600 13px Inter, system-ui, sans-serif');
+    }
+    // Ours in the air, the circle it flies on recon, and how far it could be sent from here.
+    if (st.droneOut) {
+      const o = st.droneOut;
+      if (o.target) {
+        const [tx, ty] = this.toScreen(o.target.x, o.target.z);
+        c.setLineDash([3, 4]);
+        c.strokeStyle = 'rgba(201,164,74,0.9)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(tx, ty, Math.max(4, DRONE.circle * s), 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+      }
+      const [dx, dy] = this.toScreen(o.x, o.z);
+      droneFlying(c, dx, dy, 1);
+      label('Drone', dx, dy - 14, '600 13px Inter, system-ui, sans-serif');
+    }
+    if (st.drone && !st.drone.why && st.drone.reach > 0) {
+      c.setLineDash([8, 6]);
+      c.strokeStyle = 'rgba(201,164,74,0.85)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(vx, vy, st.drone.reach * s, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
     }
 
     // The other drivers, in their paint, with their names.

@@ -35,6 +35,8 @@ interface Point {
 
 /** A look under way: from where, and the next ray to walk. */
 interface Look extends Point {
+  /** Whose eyes: the vehicle's, or the drone's out on recon. */
+  who: string;
   eye: number;
   range: number;
   next: number;
@@ -49,8 +51,8 @@ interface Place extends Point {
 
 export class Explorer {
   private readonly key: string;
-  private last: Point | null = null;
-  private lastAt = -Infinity;
+  /** Each pair of eyes: where it last looked round, and when. */
+  private readonly eyes = new Map<string, { last: Point; at: number }>();
   private savedVersion: number;
   private savedAt = 0;
   private readonly lookouts: Place[];
@@ -82,32 +84,40 @@ export class Explorer {
 
   /**
    * Call every frame with where the eyes are: their height above sea level, over (x, z).
-   * Looks round when they have moved far enough, and far round on a lookout.
+   * Looks round when they have moved far enough, and far round on a lookout. A second pair of
+   * eyes (`who`, the drone out on recon) looks round too, after its own moves; call `work` once
+   * a frame after all of them.
    */
-  update(now: number, x: number, z: number, eye: number): void {
+  update(now: number, x: number, z: number, eye: number, who = 'vehicle'): void {
     if (this.off || !this.map.ready) return;
-    const moved = this.last ? Math.hypot(x - this.last.x, z - this.last.z) : Infinity;
-    // A new look waits until the last is done, so they never pile up.
-    if (moved >= MOVED && now - this.lastAt >= EVERY_MS && this.looks.length === 0) {
-      this.begin(x, z, eye, RANGE);
-      this.last = { x, z };
-      this.lastAt = now;
+    const was = this.eyes.get(who);
+    const moved = was ? Math.hypot(x - was.last.x, z - was.last.z) : Infinity;
+    // A new look waits until the last of the same eyes is done, so they never pile up.
+    if (moved >= MOVED && now - (was?.at ?? -Infinity) >= EVERY_MS && !this.looks.some((l) => l.who === who)) {
+      this.begin(who, x, z, eye, RANGE);
+      this.eyes.set(who, { last: { x, z }, at: now });
     }
+    if (who !== 'vehicle') return;
     for (const p of this.lookouts) {
       if (this.onTop.has(p.id) || Math.hypot(p.x - x, p.z - z) > ON_TOP) continue;
       this.onTop.add(p.id);
-      this.begin(x, z, eye, LOOKOUT_RANGE);
+      this.begin(who, x, z, eye, LOOKOUT_RANGE);
     }
-    this.work();
+  }
+
+  /** Walks the looks under way for this frame's share of time, and keeps what was seen now and then. */
+  work(now: number): void {
+    if (this.off || !this.map.ready) return;
+    this.walk();
     if (this.map.seen.version !== this.savedVersion && now - this.savedAt >= SAVE_MS) this.save(now);
   }
 
-  private begin(x: number, z: number, eye: number, range: number): void {
-    this.looks.push({ x, z, eye, range, next: 0, rays: rayCount(range) });
+  private begin(who: string, x: number, z: number, eye: number, range: number): void {
+    this.looks.push({ who, x, z, eye, range, next: 0, rays: rayCount(range) });
   }
 
   /** Walks rays of the looks under way for as long as this frame allows. */
-  private work(): void {
+  private walk(): void {
     const until = performance.now() + BUDGET_MS;
     while (this.looks.length && performance.now() < until) {
       const l = this.looks[0]!;

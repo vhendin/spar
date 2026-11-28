@@ -5,7 +5,37 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
-### Drone running out (#5, this commit; step 2 of 3)
+### Drone recon (#4, this commit; step 3 of 3)
+
+- **Asked and decided:** below, under "Drone running out and recon".
+- **Done:**
+  - Map: with a destination or marked spot set, "Send the drone here" under it, while driving
+    too. A dashed mustard ring round the vehicle shows how far a recon reaches on the charge
+    now; beyond it the button gives way to "Too far for the drone: it reaches 480 m now" (or
+    why it cannot go: out, charging, lost). Sending closes the map.
+  - It rises, flies out 35 m over the ground (looking 40 m ahead to climb before a rise),
+    slows into a 25 m circle round the spot, goes once round facing in, and flies home to
+    wherever the vehicle is. Its diamond and circle show on the map and minimap.
+  - Its picture shows above the dash (top right on a touch screen) while it is out and the
+    vehicle is driven: looking at the spot on the way and round it, ahead on the way home.
+    A click or tap on it, or Q, takes it over, stopped only.
+  - It fills in the map as it goes, as the vehicle does, both at once.
+  - The 1 km range is gone, by hand too: only the battery calls it home.
+  - Short of charge on a recon (the vehicle drove off and the way home grew): the recon is cut
+    short, a chime, "recon cut short · battery low" in red. Flying home without the charge to
+    reach where the vehicle is now: a chime and "can't make it back: drive towards it · 340 m".
+  - The reach: out at 16 m/s, a lap of about 16 s, home at 10 m/s, up and down, with the 15 s
+    reserve, for a vehicle standing still. About 480 m on a full battery, 110 m at half.
+- **Not tried in the browser:** only in the tests (the dev server is yours to run).
+- **Open:**
+  - The reach is short with 2 minutes of flight: the lap, the climbs and the reserve take 40 %
+    of a full battery, so half a charge reaches only about 110 m. More flight time, or a faster
+    way out, if recon feels pointless.
+  - The picture in the corner draws the ground near the drone at the detail set round the
+    vehicle; far out it may look coarse and without trees.
+  - Taking over by click: does it get in the way of anything on the right side of the screen?
+
+### Drone running out (#5, a495e8d; step 2 of 3)
 
 - **Asked and decided:** below, under "Drone running out and recon".
 - **Done:**
@@ -34,7 +64,7 @@ ones move to the bottom with the answer, so the reasoning stays findable.
     mark when near (a red light beam, like the checkpoints)?
   - Protocol 12: the Docker image of the game server must be rebuilt (`docker compose up -d --build`) before it takes these clients.
 
-### Drone running out and recon (#5 built above; #4 decided, not built yet)
+### Drone running out and recon (#5 and #4 built above)
 
 - **Asked:** a drone that runs out of charge comes down and has to be recovered, by its owner
   or another player (#5); sent from the map to scout while you drive, as far as its charge
@@ -60,7 +90,7 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   - Short of charge on the way home: a line and a chime ("The drone can't make it back: drive
     towards it", with its distance), the recon cut short, and it keeps coming. Met in time it
     lands; if not, it glides down.
-- **Order:** #5 next, then #4; stopping after each.
+- **Order:** #5 next, then #4; stopping after each. Both built.
 
 ### Drone charging (#3, this commit; step 1 of 3 for the drone's recon, #4)
 

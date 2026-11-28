@@ -66,6 +66,29 @@ export class DroneSound {
     ease(this.air.frequency, 1500 * k, t, 0.12);
   }
 
+  /**
+   * A soft two-note chime from the dash, falling: the drone's word that a recon was cut short
+   * for the battery and it is coming home.
+   */
+  chime(): void {
+    const ctx = this.out.ctx;
+    const t = ctx.currentTime;
+    [988, 740].forEach((f, i) => {
+      const at = t + i * 0.22;
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.12, at + 0.01);
+      g.gain.setTargetAtTime(0, at + 0.01, 0.25);
+      o.connect(g).connect(this.out.vehicle);
+      o.start(at);
+      o.stop(at + 1.6);
+      o.onended = () => g.disconnect();
+    });
+  }
+
   dispose(): void {
     for (const o of this.rotors) o.stop();
     this.source.stop();

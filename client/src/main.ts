@@ -34,7 +34,7 @@ import { standIns, WarmUp } from './warmUp';
 import { Winch, type WinchControls } from './vehicle/winch';
 import { WinchView } from './vehicle/winchView';
 import { droneSaved, loadDrone, restoreDrone, storeDrone } from './vehicle/droneSave';
-import { Drone, DRONE, chargeOf, type DroneControls, type Obstacle, type P3 } from './vehicle/drone';
+import { Drone, DRONE, chargeOf, reconReach, type DroneControls, type Obstacle, type P3 } from './vehicle/drone';
 import { DroneSound, thrustOf } from './audio/droneSound';
 import { DroneView } from './vehicle/droneView';
 import { Dashboard } from './ui/dashboard';
@@ -795,7 +795,15 @@ async function start(): Promise<void> {
   const droneInset = document.createElement('div');
   droneInset.id = 'drone-inset';
   droneInset.innerHTML = '<span>VEHICLE</span>';
+  let insetShown = '';
   document.body.append(droneReadout, droneHelp, droneInset);
+  // Out on recon (or flying home) the inset shows the drone's picture: a tap or click on it
+  // takes the drone over, as the drone key does, once the vehicle stands still.
+  droneInset.addEventListener('click', () => {
+    if (world && !drone.flown && drone.powered && !paused && !flying) droneKey(world);
+  });
+  /** The chime has sounded on this way home: for a recon cut short, for not making it back. */
+  const chimed = { cut: false, short: false };
   canvas.addEventListener('wheel', (e) => {
     if (drone.flown && !flying) tiltDrone(e.deltaY > 0 ? 0.06 : -0.06);
   }, { passive: true });
@@ -881,20 +889,33 @@ async function start(): Promise<void> {
     if (drone.state === 'falling' && !paused && !starting && !flying && !w.map.open) {
       readout = `<span class="tag-name">DRONE</span><span class="warn">out of charge · coming down · ${formatDistance(drone.distance(roof))} away</span>`;
       if (now < droneNote.until) help = droneNote.text;
+    } else if (drone.state === 'recon' && !paused && !starting && !flying && !w.map.open) {
+      // On recon while the vehicle is driven: where it is going, and how it fares.
+      const t = drone.target!;
+      const name = t.name === 'Marked spot' ? 'the marked spot' : t.name;
+      const doing = drone.circled === null
+        ? `recon · to ${name} · ${formatDistance(Math.max(0, Math.hypot(t.x - drone.p.x, t.z - drone.p.z) - DRONE.circle))} to go`
+        : `recon · circling ${name}`;
+      const warn = drone.warning(roof);
+      readout = `<span class="tag-name">DRONE</span><span>${doing}</span>`
+        + `<span class="${warn ? 'warn' : ''}">battery ${chargeOf(drone.battery).pct}%</span>`
+        + `<span>${touch.shown ? 'tap the picture' : `<kbd>${key}</kbd>`} take over (stopped)</span>`;
+      if (now < droneNote.until) help = droneNote.text;
     } else if (drone.state === 'home' && !paused && !starting && !flying && !w.map.open) {
       // Flying home by itself while the vehicle is driven: a short line at the top.
-      const why = drone.reason === 'range' ? 'out of range · ' : drone.reason === 'battery' ? 'battery low · ' : '';
-      readout = `<span class="tag-name">DRONE</span><span>${why}flying home · ${formatDistance(drone.distance(roof))} away</span>`
+      const why = drone.cutShort ? 'recon cut short · battery low · ' : drone.reason === 'battery' ? 'battery low · ' : drone.reason === 'recon' ? 'recon done · ' : '';
+      const short = drone.cannotMakeIt(roof);
+      readout = `<span class="tag-name">DRONE</span><span class="${drone.cutShort || short ? 'warn' : ''}">${short ? 'can’t make it back: drive towards it' : `${why}flying home`} · ${formatDistance(drone.distance(roof))} away</span>`
         + `<span class="${drone.reason === 'battery' ? 'warn' : ''}">battery ${chargeOf(drone.battery).pct}%</span>`
-        + (drone.reason === 'sent' ? `<span><kbd>${key}</kbd> take it back (stopped)</span>` : '');
+        + (drone.reason === 'sent' || drone.reason === 'recon' ? `<span>${touch.shown ? 'tap the picture' : `<kbd>${key}</kbd>`} take ${drone.reason === 'recon' ? 'over' : 'it back'} (stopped)</span>` : '');
       if (now < droneNote.until) help = droneNote.text;
     } else if (drone.flown && !paused && !starting && !flying && !w.map.open) {
       const warn = drone.warning(roof);
       const up = drone.p.y - (w.terrain.heightAt(drone.p.x, drone.p.z) ?? drone.p.y);
       readout = `<span class="tag-name">DRONE</span><span>${Math.round(up)} m up</span>`
-        + `<span class="${warn === 'range' || drone.reason === 'range' ? 'warn' : ''}">${formatDistance(drone.distance(roof))} away</span>`
-        + `<span class="${warn === 'battery' || drone.reason === 'battery' ? 'warn' : ''}">battery ${chargeOf(drone.battery).pct}%</span>`;
-      if (warn) readout += `<span class="warn">${warn === 'range' ? 'near the end of its range' : 'battery low soon'}</span>`;
+        + `<span>${formatDistance(drone.distance(roof))} away</span>`
+        + `<span class="${warn || drone.reason === 'battery' ? 'warn' : ''}">battery ${chargeOf(drone.battery).pct}%</span>`;
+      if (warn) readout += `<span class="warn">battery low soon</span>`;
       help = touch.shown
         ? 'Drone · the stick flies forward, back and sideways · Up and Down on the right · swipe to turn and tilt · the drone button brings it home'
         : pad
@@ -909,27 +930,51 @@ async function start(): Promise<void> {
     droneHelp.innerHTML = help;
     droneHelp.style.display = help ? 'block' : 'none';
   };
-  /** The vehicle seen from behind, small in the bottom right corner, while the drone is out. */
+  /**
+   * Flying the drone: the vehicle seen from behind, small in the bottom right corner. Driving
+   * with the drone out (on recon, or flying home): the drone's own picture, above the dash
+   * (top right on a touch screen), a tap on it taking the drone over.
+   */
   const drawInset = (w: World): void => {
-    const width = Math.round(Math.min(320, view.width * 0.3));
+    const recon = !drone.flown;
+    const width = Math.round(Math.min(recon ? 280 : 320, view.width * (recon ? 0.26 : 0.3)));
     const height = Math.round(width * 0.62);
     // Clear of a phone's island and home bar, as the corners of the page are.
     // On a touch screen the pedals have the bottom right corner; the inset goes to the bottom
     // middle instead, where the dash is while driving (hidden while the drone is out).
-    const right = touch.shown ? Math.round((view.width - width) / 2) : 16 + view.safeRight;
-    const margin = Math.max(16, view.safeBottom);
-    const g = w.view.group;
-    const yaw = yawOf(w);
-    const x = g.position.x - Math.sin(yaw) * 9, z = g.position.z - Math.cos(yaw) * 9;
-    const ground = w.terrain.heightAt(x, z) ?? g.position.y;
-    insetCamera.position.set(x, Math.max(g.position.y + 3.5, ground + 1.5), z);
-    insetCamera.lookAt(g.position.x, g.position.y + 1, g.position.z);
+    const right = touch.shown && !recon ? Math.round((view.width - width) / 2) : (touch.shown ? 10 : 16) + view.safeRight;
+    let bottom = Math.max(16, view.safeBottom);
+    if (recon) {
+      // Driving, the dash has the bottom right corner (the pedals on a touch screen).
+      const dash = document.getElementById('dash');
+      bottom = touch.shown ? view.height - 64 - height : dash ? Math.max(bottom, view.height - dash.getBoundingClientRect().top + 10) : bottom;
+      insetCamera.position.set(drone.p.x, drone.p.y - 0.1, drone.p.z);
+      const t = drone.target;
+      if (t && drone.state === 'recon') insetCamera.lookAt(t.x, w.terrain.heightAt(t.x, t.z) ?? drone.p.y - DRONE.reconHeight, t.z);
+      else insetCamera.rotation.set(-0.35, drone.yaw + Math.PI, 0, 'YXZ');
+    } else {
+      const g = w.view.group;
+      const yaw = yawOf(w);
+      const x = g.position.x - Math.sin(yaw) * 9, z = g.position.z - Math.cos(yaw) * 9;
+      const ground = w.terrain.heightAt(x, z) ?? g.position.y;
+      insetCamera.position.set(x, Math.max(g.position.y + 3.5, ground + 1.5), z);
+      insetCamera.lookAt(g.position.x, g.position.y + 1, g.position.z);
+    }
+    const label = recon
+      ? `<span>DRONE</span><em>${touch.shown ? 'tap' : gamepad.pad ? buttonName(gamepad.bindings.drone) : 'Q or click'} to take over (stopped)</em>`
+      : '<span>VEHICLE</span>';
+    if (label !== insetShown) {
+      insetShown = label;
+      droneInset.innerHTML = label;
+      droneInset.classList.toggle('recon', recon);
+    }
     insetCamera.aspect = width / height;
     insetCamera.updateProjectionMatrix();
     const left = view.width - width - right;
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
     // The renderer counts from the top of the canvas.
+    const margin = bottom;
     const top = view.height - height - margin;
     renderer.setViewport(left, top, width, height);
     renderer.setScissor(left, top, width, height);
@@ -1214,6 +1259,14 @@ async function start(): Promise<void> {
         travel(w, s);
         toggleMap();
       },
+      sendDrone: (d) => {
+        const w = world;
+        if (!w || starting || w.unplaced) return;
+        const why = drone.recon(roofOf(w), yawOf(w), { x: d.x, z: d.z, name: d.name });
+        droneNote = { text: why ?? '', until: why ? performance.now() + 3000 : 0 };
+        // Off it goes: back to the road, with its picture in the corner.
+        if (!why) toggleMap();
+      },
       close: () => toggleMap(),
     }, starts);
     // The minimap needs the map's picture from the start.
@@ -1420,6 +1473,11 @@ async function start(): Promise<void> {
     ...(drone.state === 'down' ? [{ x: drone.p.x, z: drone.p.z, name: 'Your drone' }] : []),
     ...others.downedDrones(w.index.name).map((d) => ({ x: d.x, z: d.z, name: `${d.name}'s drone` })),
   ];
+  /** Our drone for the map: how far a recon reaches from the vehicle, and where it flies. */
+  const droneOnMap = (): Pick<MapState, 'drone' | 'droneOut'> => ({
+    drone: { reach: reconReach(drone.battery), why: drone.reconBlocked() },
+    ...(drone.powered ? { droneOut: { x: drone.p.x, z: drone.p.z, target: drone.state === 'recon' ? drone.target : null } } : {}),
+  });
   /** Where the vehicle is and faces, or the camera when flying. */
   const mapState = (w: World): MapState => {
     if (flying) {
@@ -1427,7 +1485,7 @@ async function start(): Promise<void> {
       return { x: camera.position.x, z: camera.position.z, heading: THREE.MathUtils.radToDeg(Math.atan2(f.x, -f.z)), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers(), drones: downedOnMap(w) };
     }
     const p = w.sim.body.translation();
-    return { x: p.x, z: p.z, heading: headingOf(w), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers(), drones: downedOnMap(w) };
+    return { x: p.x, z: p.z, heading: headingOf(w), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers(), drones: downedOnMap(w), ...droneOnMap() };
   };
   const toggleMap = (): void => {
     if (!world) return;
@@ -2270,6 +2328,19 @@ async function start(): Promise<void> {
         if (drone.lost && !drone.region) drone.region = w.index.name;
         if (drone.replaced()) chat.add('A new drone is on the roof, flat: the old one was lost too long');
       }
+      // A recon given up for the battery, and a drone that cannot make it back to where the
+      // vehicle is now: a chime each, and the line at the top says so.
+      if (drone.state === 'home') {
+        if (drone.cutShort && !chimed.cut) {
+          chimed.cut = true;
+          droneSound.chime();
+          droneNote = { text: 'The battery is low: the recon is cut short and the drone is coming home', until: performance.now() + 4000 };
+        }
+        if (drone.cannotMakeIt(roof) && !chimed.short) {
+          chimed.short = true;
+          droneSound.chime();
+        }
+      } else chimed.cut = chimed.short = false;
       // Brought back by another driver: back on the roof once they are near; dropped where they
       // were last seen if they are gone a while.
       if (drone.state === 'carried' && drone.carrier) {
@@ -2311,7 +2382,7 @@ async function start(): Promise<void> {
       // The pointer let go once the drone flies home or lands (the free camera keeps its own).
       if (!flying && document.pointerLockElement === canvas && (!droneLooking() || w.map.open)) document.exitPointerLock();
       droneView.group.visible = (drone.out || drone.state === 'down') && !starting;
-      droneView.update(paused ? 0 : dt, drone.p, drone.yaw, drone.v, drone.state === 'flying' || drone.state === 'home', drone.state === 'down');
+      droneView.update(paused ? 0 : dt, drone.p, drone.yaw, drone.v, drone.powered, drone.state === 'down');
       // Back on the roof: the driving camera picks up where the vehicle is.
       if (droneWasOut && !drone.flown) chase.reset();
       droneWasOut = drone.flown;
@@ -2500,7 +2571,7 @@ async function start(): Promise<void> {
       audio.inside = inside;
       audio.listen(camera);
       // The drone's rotors, softer heard from its own camera.
-      droneSound.update((drone.state === 'flying' || drone.state === 'home') && !starting, drone.p.x, drone.p.y, drone.p.z, thrustOf(drone.v, droneBefore, paused ? 0 : dt), drone.flown && !flying ? 0.6 : 1);
+      droneSound.update(drone.powered && !starting, drone.p.x, drone.p.y, drone.p.z, thrustOf(drone.v, droneBefore, paused ? 0 : dt), drone.flown && !flying ? 0.6 : 1);
       w.sound.update(paused ? 0 : dt, w.sim, w.view.group, w.unplaced ? 0 : w.sim.pedal, env.weather.wetness, w.obstacles?.cracks.splice(0) ?? [], impacts.splice(0), w.unplaced);
       const spec = w.sim.def.winch;
       w.sound.winch(paused ? 0 : dt, {
@@ -2572,7 +2643,12 @@ async function start(): Promise<void> {
       // Seeing the region, from the driver's seat or from the drone.
       if (!w.unplaced && !flying && !starting) {
         if (drone.flown) w.explorer.update(now, drone.p.x, drone.p.z, drone.p.y);
-        else w.explorer.update(now, where.x, where.z, (w.map.heightAt(where.x, where.z) ?? w.sim.body.translation().y) + EYE);
+        else {
+          w.explorer.update(now, where.x, where.z, (w.map.heightAt(where.x, where.z) ?? w.sim.body.translation().y) + EYE);
+          // The drone out on recon, or flying home, sees for itself.
+          if (drone.powered) w.explorer.update(now, drone.p.x, drone.p.z, drone.p.y, 'drone');
+        }
+        w.explorer.work(now);
       }
       if (!w.unplaced && !flying) {
         w.map.record(where.x, where.z);
@@ -2626,7 +2702,7 @@ async function start(): Promise<void> {
     else look.render(world?.environment.grade ?? NEUTRAL);
     warmUp?.drawn();
     showPart();
-    if (world && drone.flown && !flying && !starting && !world.unplaced && !world.map.open && !paused) drawInset(world);
+    if (world && drone.powered && !flying && !starting && !world.unplaced && !world.map.open && !paused) drawInset(world);
     else droneInset.style.display = 'none';
     timer.lap('render');
     frameMs += (performance.now() - began - frameMs) * 0.05;

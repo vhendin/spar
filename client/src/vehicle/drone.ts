@@ -1,6 +1,7 @@
 // The scouting drone: launched from the vehicle's roof while it stands still, flown by the
-// driver to look at the way ahead, and back home to the roof by itself when sent, at the end
-// of its range, or before its battery runs out. The ground, trees, rocks and buildings stop it:
+// driver to look at the way ahead, and back home to the roof by itself when sent or before its
+// battery runs out. It can also be sent from the map, even while driving, to a spot within
+// its reach (set by its charge): it flies there, circles once and comes home (recon). The ground, trees, rocks and buildings stop it:
 // it slides along them, and flying home it climbs over what is in the way.
 // Should the battery run out all the same (the vehicle drove away while it came home), it
 // glides down where it is and lies there, intact, until the driver (or another driver) picks
@@ -25,8 +26,6 @@ export interface DroneControls {
 }
 
 export const DRONE = {
-  /** Metres from the vehicle, level, that it may fly. */
-  range: 1000,
   /** Seconds of flight on a full battery. */
   battery: 120,
   /** Seconds to charge a flat battery again on the roof, driving or not: slower than it flies. */
@@ -57,9 +56,13 @@ export const DRONE = {
   landing: 2.5,
   /** Battery kept back on the way home, seconds. */
   reserve: 15,
-  /** Warning this far before a limit: metres of range, seconds of battery. */
-  warnRange: 150,
+  /** Warning this many seconds of battery before it must turn home. */
   warnBattery: 30,
+  /** Recon: height over the ground it flies out at, metres. */
+  reconHeight: 35,
+  /** Recon: the circle round the spot, its radius (metres) and speed (metres a second). */
+  circle: 25,
+  circleSpeed: 10,
   /** The vehicle must be slower than this (m/s) to launch. */
   still: 1,
   /** Sinking with a flat battery, metres a second. */
@@ -122,9 +125,21 @@ export function chargeOf(battery: number): { pct: number; level: ChargeLevel } {
  * down lying where it fell; carried by another driver bringing it back; away down in another
  * region.
  */
-export type DroneState = 'docked' | 'flying' | 'home' | 'falling' | 'down' | 'carried' | 'away';
-/** Why it is flying home. */
-export type HomeReason = 'sent' | 'range' | 'battery';
+export type DroneState = 'docked' | 'flying' | 'recon' | 'home' | 'falling' | 'down' | 'carried' | 'away';
+/** Why it is flying home: sent by the driver, a recon done, or the battery. */
+export type HomeReason = 'sent' | 'recon' | 'battery';
+
+/** Seconds a recon's circle takes. */
+const LAP = (2 * Math.PI * DRONE.circle) / DRONE.circleSpeed;
+
+/**
+ * How far from a standing vehicle, level, a recon on `battery` seconds can go and still come
+ * home with the reserve: out at full speed, once round, home at the home speed, and up and down.
+ */
+export function reconReach(battery: number): number {
+  const spare = battery - DRONE.reserve - LAP - (2 * DRONE.reconHeight) / DRONE.climb;
+  return Math.max(0, spare / (1 / DRONE.speed + 1 / DRONE.homeSpeed));
+}
 
 /** Distance as it is said: tens of metres, else kilometres. */
 const say = (m: number): string => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
@@ -146,6 +161,13 @@ export class Drone {
   battery: number = DRONE.battery;
   /** Seconds since launch during which it rises clear of the roof by itself. */
   private rising = 0;
+  /** Recon: the spot, and radians gone round it so far (null on the way out). */
+  target: { x: number; z: number; name: string } | null = null;
+  circled: number | null = null;
+  /** Recon: the circle's angle last step. */
+  private angle = 0;
+  /** Set when a recon was cut short for the battery; main.ts takes it (and chimes). */
+  cutShort = false;
   /** Seconds left of climbing after running into something on the way home. */
   private bumped = 0;
   /** Where the roof was last step, and how fast it moves: flying home it catches a moving vehicle. */
@@ -159,7 +181,17 @@ export class Drone {
 
   /** In the air, by hand or by itself. */
   get out(): boolean {
-    return this.state === 'flying' || this.state === 'home' || this.state === 'falling';
+    return this.state === 'flying' || this.state === 'recon' || this.state === 'home' || this.state === 'falling';
+  }
+
+  /** Rotors turning under power: flown, on recon or flying home. */
+  get powered(): boolean {
+    return this.state === 'flying' || this.state === 'recon' || this.state === 'home';
+  }
+
+  /** On recon, or flying home from one: the driver may take it over (stopped). */
+  get onRecon(): boolean {
+    return this.state === 'recon' || (this.state === 'home' && this.reason === 'recon');
   }
 
   /** Not on the roof and not flying: fallen and waiting to be picked up or brought back. */
@@ -182,12 +214,56 @@ export class Drone {
     return this.distance(roof) / DRONE.homeSpeed + Math.abs(this.p.y - roof.y) / DRONE.climb + DRONE.reserve;
   }
 
-  /** Close to the end of its range or battery: the driver is warned. */
-  warning(roof: P3): 'range' | 'battery' | null {
-    if (this.state !== 'flying' && this.state !== 'home') return null;
-    if (this.battery < this.needed(roof) + DRONE.warnBattery) return 'battery';
-    if (this.distance(roof) > DRONE.range - DRONE.warnRange) return 'range';
+  /** Flying home without the charge to reach the roof where it is now: the driver should drive towards it. */
+  cannotMakeIt(roof: P3): boolean {
+    return this.state === 'home' && this.distance(roof) > 1 && this.battery < this.needed(roof) - DRONE.reserve;
+  }
+
+  /** Close to the end of its battery: the driver is warned. */
+  warning(roof: P3): 'battery' | null {
+    if (this.state !== 'flying' && this.state !== 'recon' && this.state !== 'home') return null;
+    return this.battery < this.needed(roof) + DRONE.warnBattery ? 'battery' : null;
+  }
+
+  /** Why it cannot be sent on recon anywhere now (lost, out, charging), or null. */
+  reconBlocked(): string | null {
+    if (this.lost) return 'The drone is lost: pick it up first';
+    if (this.state !== 'docked') return 'The drone is already out';
+    if (this.battery < DRONE.launchAt) return this.cannotLaunch(0);
     return null;
+  }
+
+  /** Why it cannot be sent on recon to (x, z) from `roof` now, or null when it can. */
+  cannotRecon(roof: P3, x: number, z: number): string | null {
+    const why = this.reconBlocked();
+    if (why) return why;
+    const reach = reconReach(this.battery);
+    const d = Math.hypot(x - roof.x, z - roof.z);
+    if (d > reach) return `Too far for the drone: at ${chargeOf(this.battery).pct}% it reaches ${say(reach)}`;
+    return null;
+  }
+
+  /** Sends it from `roof` to circle the spot, driving or not. A message when it cannot, else null. */
+  recon(roof: P3, yaw: number, target: { x: number; z: number; name: string }): string | null {
+    const why = this.cannotRecon(roof, target.x, target.z);
+    if (why) return why;
+    this.launch(roof, yaw);
+    this.state = 'recon';
+    this.target = { ...target };
+    this.circled = null;
+    return null;
+  }
+
+  private launch(roof: P3, yaw: number): void {
+    this.reason = null;
+    Object.assign(this.p, roof);
+    Object.assign(this.v, { x: 0, y: 0, z: 0 });
+    this.yaw = yaw;
+    this.rising = 0;
+    this.bumped = 0;
+    this.target = null;
+    this.circled = null;
+    this.cutShort = false;
   }
 
   /** Why it cannot launch now, or null when it can. */
@@ -212,26 +288,25 @@ export class Drone {
     if (this.state === 'docked') {
       const why = this.cannotLaunch(speed);
       if (why) return why;
+      this.launch(roof, yaw);
       this.state = 'flying';
-      this.reason = null;
-      Object.assign(this.p, roof);
-      Object.assign(this.v, { x: 0, y: 0, z: 0 });
-      this.yaw = yaw;
-      this.rising = 0;
-      this.bumped = 0;
       return null;
     }
     if (this.state === 'flying') {
       this.goHome('sent');
       return null;
     }
-    if (this.reason === 'sent') {
-      if (Math.abs(speed) > DRONE.still) return 'Stop the vehicle to take the drone back';
+    if (this.state === 'recon' || this.reason === 'sent' || this.reason === 'recon') {
+      if (Math.abs(speed) > DRONE.still) return this.onRecon ? 'Stop the vehicle to take over the drone' : 'Stop the vehicle to take the drone back';
       this.state = 'flying';
       this.reason = null;
+      this.target = null;
+      this.circled = null;
+      // Flown on from where it is: already clear of the roof.
+      this.rising = 2;
       return null;
     }
-    return this.reason === 'battery' ? 'The battery is low: the drone is coming home' : 'Out of range: the drone is coming home';
+    return 'The battery is low: the drone is coming home';
   }
 
   /**
@@ -290,6 +365,8 @@ export class Drone {
   dock(): void {
     this.state = 'docked';
     this.reason = null;
+    this.target = null;
+    this.circled = null;
     this.lastRoof = null;
     Object.assign(this.roofV, { x: 0, y: 0, z: 0 });
     Object.assign(this.v, { x: 0, y: 0, z: 0 });
@@ -321,7 +398,7 @@ export class Drone {
       const g = groundAt(this.p.x, this.p.z);
       if (g !== null) this.p.y = g + 0.08;
     }
-    if (this.state !== 'flying' && this.state !== 'home' && this.state !== 'falling') return;
+    if (!this.out) return;
     this.battery = Math.max(0, this.battery - dt);
     // Flat in the air: it glides down where it is (landing on the roof it still makes it).
     if (this.battery <= 0 && this.state !== 'falling' && !(this.state === 'home' && this.distance(roof) < 1)) {
@@ -359,7 +436,8 @@ export class Drone {
       const climb = this.rising < 1.2 ? Math.max(c.climb, 0.6) : c.climb;
       // Left of the facing is (cos, −sin).
       want = { x: sin * f + cos * side, y: Math.max(-1, Math.min(1, climb)) * DRONE.climb, z: cos * f - sin * side };
-    } else want = this.homeward(roof, ground, dt);
+    } else if (this.state === 'recon') want = this.reconward(ground, groundAt, dt);
+    else want = this.homeward(roof, ground, dt);
     const k = DRONE.accel * dt * (this.state === 'falling' ? 0.3 : 1);
     this.v.x = approach(this.v.x, want.x, k);
     this.v.y = approach(this.v.y, want.y, k);
@@ -409,9 +487,11 @@ export class Drone {
       this.p.y = below + DRONE.ceiling;
       this.v.y = Math.min(0, this.v.y);
     }
-    if (this.state === 'flying') {
-      if (this.distance(roof) > DRONE.range) this.goHome('range');
-      else if (this.battery <= this.needed(roof)) this.goHome('battery');
+    if (this.state === 'flying' && this.battery <= this.needed(roof)) this.goHome('battery');
+    else if (this.state === 'recon' && this.battery <= this.needed(roof)) {
+      // Short of charge for the rest: the recon is given up, and it turns for home.
+      this.cutShort = true;
+      this.goHome('battery');
     } else if (landing && Math.abs(this.p.y - roof.y) < 0.12) this.dock();
   }
 
@@ -425,6 +505,48 @@ export class Drone {
     if (!this.lost || this.lostFor < DRONE.replace) return false;
     this.recover(0);
     return true;
+  }
+
+  /**
+   * The velocity a recon wants: up to its height over the ground (over what is ahead too) and
+   * straight to the spot, then once round it at the circle's radius, then home.
+   */
+  private reconward(ground: number, groundAt: (x: number, z: number) => number | null, dt: number): P3 {
+    const t = this.target!;
+    this.rising += dt;
+    const dx = t.x - this.p.x, dz = t.z - this.p.z;
+    const d = Math.hypot(dx, dz);
+    // The ground under it and a little ahead, so it climbs before a rise rather than into it.
+    const ux = d > 1e-6 ? dx / d : 0, uz = d > 1e-6 ? dz / d : 0;
+    const ahead = groundAt(this.p.x + ux * 40, this.p.z + uz * 40) ?? ground;
+    const height = Math.max(ground, ahead) + DRONE.reconHeight;
+    let up = Math.max(-DRONE.climb, Math.min(DRONE.climb, (height - this.p.y) * 1.2));
+    if (this.rising < 1.2 || this.bumped > 0) up = DRONE.climb;
+    // Far below its height (just off the roof, or a steep rise) it climbs before it goes.
+    const low = this.p.y < height - 15 ? 0.3 : 1;
+    if (this.circled === null) {
+      if (d <= DRONE.circle + 2) {
+        this.circled = 0;
+        this.angle = Math.atan2(-dx, -dz);
+      } else {
+        // Slowing to the circle's speed as it comes up to it, so it does not cut in.
+        const speed = Math.min(DRONE.speed, DRONE.circleSpeed * 0.5 + (d - DRONE.circle) * 0.4) * low * (this.bumped > 0 ? 0.25 : 1);
+        this.yaw = approach(this.yaw, this.yaw + wrap(Math.atan2(dx, dz) - this.yaw), DRONE.turn * dt);
+        return { x: ux * speed, y: up, z: uz * speed };
+      }
+    }
+    // Round the spot (the angle from it growing), pulled back onto the circle.
+    const angle = Math.atan2(-dx, -dz);
+    // Only the way round counts (a step back, pushed off by a tree, does not undo any).
+    this.circled += Math.max(0, wrap(angle - this.angle));
+    this.angle = angle;
+    const tx = Math.cos(angle), tz = -Math.sin(angle);
+    const out = (d - DRONE.circle) * 0.8;
+    const sx = tx * DRONE.circleSpeed + ux * out, sz = tz * DRONE.circleSpeed + uz * out;
+    // Facing the spot, so the camera looks in at it.
+    this.yaw = approach(this.yaw, this.yaw + wrap(Math.atan2(dx, dz) - this.yaw), DRONE.turn * dt);
+    if (this.circled >= Math.PI * 2) this.goHome('recon');
+    return { x: sx, y: up, z: sz };
   }
 
   /** The velocity flying home wants: up to a safe height, across, then down onto the roof. */

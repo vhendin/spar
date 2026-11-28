@@ -127,6 +127,9 @@ kbd {
   font: 13px/1.4 var(--sans); color: var(--on-glass); background: var(--glass); border: 1px solid var(--glass-rule); border-radius: 999px; backdrop-filter: blur(4px); }
 #drone-inset { position: fixed; display: none; pointer-events: none; border: 1px solid var(--glass-rule); border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
 #drone-inset span { position: absolute; left: 8px; top: 6px; font: 600 11px/1 var(--sans); letter-spacing: 0.12em; color: var(--on-glass); text-shadow: 0 1px 2px #000; }
+/* On recon the inset shows the drone's picture while driving; a tap or click there takes it over (stopped). */
+#drone-inset.recon { pointer-events: auto; cursor: pointer; z-index: 9; }
+#drone-inset em { position: absolute; right: 8px; bottom: 6px; font: 500 11px/1 var(--sans); font-style: normal; color: var(--on-glass); text-shadow: 0 1px 2px #000; }
 #prompt { top: 62%; padding: 9px 18px; font-size: 15px; opacity: 0; transition: opacity 0.4s; }
 /* Camping: offered when stopped by a shelter, camp site, hut or lodge; a tap camps on a touch screen. */
 #camp-prompt {
@@ -429,6 +432,8 @@ body.touch #dash .lamps span.drone { display: none !important; }
 #map .dest .name { font: 22px/1.15 var(--serif); color: var(--falu); }
 #map .dest .none { color: var(--ink-soft); font-size: 13px; }
 #map .dest .distance { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#map .drone-send { margin: 6px 0 2px; }
+#map .drone-send .note { color: var(--ink-soft); font-size: 13px; }
 #map .shared { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; margin-top: 4px; font-size: 12px; }
 #map .shared .note, #map .shared-dest .note { color: var(--ink-soft); font-size: 12px; }
 #map .shared-dest .name { color: #2c6fb0; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chargeOf, Drone, DRONE, DRONE_RADIUS, pushOut, type DroneControls, type Obstacle } from './drone';
+import { chargeOf, Drone, DRONE, DRONE_RADIUS, pushOut, reconReach, type DroneControls, type Obstacle } from './drone';
 
 const roof = { x: 100, y: 52.5, z: 200 };
 const flat = (): number => 50;
@@ -76,34 +76,112 @@ describe('scouting drone', () => {
     expect(d.p.y).toBeGreaterThanOrEqual(300 + DRONE.floor);
   });
 
-  it('turns back at the end of its range and lands on the roof', () => {
+  it('has no range of its own: far out it flies on while the battery allows', () => {
     const d = new Drone();
     d.key(roof, 0, 0);
-    // A full battery runs out before the range does: more charge, to reach it.
     d.battery = 10 * DRONE.battery;
     fly(d, 90, ahead);
-    expect(d.state).toBe('home');
-    expect(d.reason).toBe('range');
-    expect(d.distance(roof)).toBeLessThan(DRONE.range + 20);
-    // It cannot be taken back while out of range.
-    expect(d.key(roof, 0, 0)).toMatch(/range/);
-    fly(d, 120, ahead);
-    expect(d.state).toBe('docked');
-    expect(d.p).toEqual(roof);
+    expect(d.state).toBe('flying');
+    expect(d.distance(roof)).toBeGreaterThan(1200);
   });
 
-  it('warns near the limits', () => {
+  it('warns before the battery calls it home', () => {
     const d = new Drone();
     d.key(roof, 0, 0);
     fly(d, 1.5, none);
     expect(d.warning(roof)).toBeNull();
-    d.p.z = roof.z + DRONE.range - 100;
-    // A full battery gives out before the range does: more charge, to reach it.
-    d.battery = 10 * DRONE.battery;
-    expect(d.warning(roof)).toBe('range');
     d.p.z = roof.z + 100;
     d.battery = d.needed(roof) + 10;
     expect(d.warning(roof)).toBe('battery');
+  });
+
+  it('goes on recon from the map, driving or not: out, once round the spot, and home', () => {
+    const d = new Drone();
+    const spot = { x: roof.x + 300, z: roof.z, name: 'Marked spot' };
+    // Moving is no matter for a recon.
+    expect(d.recon(roof, 0, spot)).toBeNull();
+    expect(d.state).toBe('recon');
+    expect(d.out).toBe(true);
+    expect(d.flown).toBe(false);
+    let closest = Infinity, highest = 0;
+    for (let i = 0; i < 60 * 60 && d.state === 'recon'; i++) {
+      d.step(1 / 60, none, roof, flat);
+      closest = Math.min(closest, Math.hypot(d.p.x - spot.x, d.p.z - spot.z));
+      highest = Math.max(highest, d.p.y - 50);
+    }
+    expect(d.state).toBe('home');
+    expect(d.reason).toBe('recon');
+    expect(d.circled).toBeGreaterThanOrEqual(Math.PI * 2);
+    expect(closest).toBeLessThan(DRONE.circle + 3);
+    expect(closest).toBeGreaterThan(DRONE.circle - 5);
+    expect(highest).toBeGreaterThan(DRONE.reconHeight - 3);
+    expect(d.cutShort).toBe(false);
+    for (let i = 0; i < 60 * 120 && d.out; i++) d.step(1 / 60, none, roof, flat);
+    expect(d.state).toBe('docked');
+    expect(d.battery).toBeGreaterThan(DRONE.reserve * 0.5);
+  });
+
+  it('is sent only within the reach its charge gives', () => {
+    const d = new Drone();
+    const full = reconReach(DRONE.battery);
+    expect(full).toBeGreaterThan(400);
+    expect(full).toBeLessThan(550);
+    expect(reconReach(DRONE.battery / 2)).toBeLessThan(full / 2);
+    expect(reconReach(0)).toBe(0);
+    expect(d.recon(roof, 0, { x: roof.x + full + 10, z: roof.z, name: 'x' })).toMatch(/^Too far for the drone: at 100% it reaches/);
+    d.battery = DRONE.launchAt - 1;
+    expect(d.recon(roof, 0, { x: roof.x + 10, z: roof.z, name: 'x' })).toMatch(/charging/);
+    d.battery = DRONE.battery;
+    d.key(roof, 0, 0);
+    expect(d.recon(roof, 0, { x: roof.x + 10, z: roof.z, name: 'x' })).toMatch(/already out/);
+  });
+
+  it('a full recon to the edge of its reach comes home with charge to spare', () => {
+    const d = new Drone();
+    const spot = { x: roof.x, z: roof.z + reconReach(DRONE.battery) - 5, name: 'x' };
+    expect(d.recon(roof, 0, spot)).toBeNull();
+    for (let i = 0; i < 60 * 200 && d.out; i++) d.step(1 / 60, none, roof, flat);
+    expect(d.state).toBe('docked');
+    expect(d.cutShort).toBe(false);
+  });
+
+  it('cuts a recon short when the vehicle drives off and the way home grows, and comes on home', () => {
+    const d = new Drone();
+    const car = { ...roof };
+    expect(d.recon(car, 0, { x: roof.x, z: roof.z + 350, name: 'x' })).toBeNull();
+    // Driving away from the spot at 8 m/s.
+    for (let i = 0; i < 60 * 60 && d.state === 'recon'; i++) {
+      car.z -= 8 / 60;
+      d.step(1 / 60, none, car, flat);
+    }
+    expect(d.state).toBe('home');
+    expect(d.reason).toBe('battery');
+    expect(d.cutShort).toBe(true);
+    expect(d.cannotMakeIt(car)).toBe(false);
+    // Driving on away, it can no longer make it back.
+    for (let i = 0; i < 60 * 30 && !d.cannotMakeIt(car); i++) {
+      car.z -= 14 / 60;
+      d.step(1 / 60, none, car, flat);
+    }
+    expect(d.cannotMakeIt(car)).toBe(true);
+  });
+
+  it('can be taken over on recon, but only stopped', () => {
+    const d = new Drone();
+    d.recon(roof, 0, { x: roof.x + 200, z: roof.z, name: 'x' });
+    fly(d, 5, none);
+    expect(d.key(roof, 0, 8)).toBe('Stop the vehicle to take over the drone');
+    expect(d.state).toBe('recon');
+    expect(d.key(roof, 0, 0)).toBeNull();
+    expect(d.state).toBe('flying');
+    expect(d.target).toBeNull();
+    // Flying home from the recon, too.
+    const e = new Drone();
+    e.recon(roof, 0, { x: roof.x + 60, z: roof.z, name: 'x' });
+    for (let i = 0; i < 60 * 60 && e.state === 'recon'; i++) e.step(1 / 60, none, roof, flat);
+    expect(e.onRecon).toBe(true);
+    expect(e.key(roof, 0, 0)).toBeNull();
+    expect(e.state).toBe('flying');
   });
 
   it('comes home before the battery runs out, with some to spare', () => {
