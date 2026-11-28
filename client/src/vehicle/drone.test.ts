@@ -189,6 +189,24 @@ describe('scouting drone', () => {
     expect(d.battery).toBeGreaterThan(0);
   });
 
+  it('is left behind by a vehicle driving away faster than it flies, and comes down', () => {
+    const d = new Drone();
+    d.key(roof, 0, 0);
+    fly(d, 10, ahead);
+    d.key(roof, 0, 0);
+    // It flew out along +z; the vehicle drives off the other way at 20 m/s (72 km/h).
+    const moving = { ...roof };
+    let closest = Infinity;
+    for (let i = 0; i < 60 * 200 && d.out; i++) {
+      moving.z -= 20 / 60;
+      d.step(1 / 60, none, moving, flat);
+      if (i > 60 * 5) closest = Math.min(closest, d.distance(moving));
+      expect(Math.hypot(d.v.x, d.v.z)).toBeLessThanOrEqual(DRONE.top + 1e-6);
+    }
+    expect(d.state).toBe('down');
+    expect(closest).toBeGreaterThan(100);
+  });
+
   it('is taken back from flying home only with the vehicle stopped', () => {
     const d = new Drone();
     d.key(roof, 0, 0);

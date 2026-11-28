@@ -83,6 +83,17 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   at about 800 m out and back, before the 1 km range, which goes with recon (#4) anyway. The
   battery warning still comes 30 s before it must turn home, now a quarter of a flight:
   **open:** shorter if it nags.
+- **Then asked (2026-11-28, the user):** it was impossible to escape: driving off at 15 %, it
+  caught up "like it's nothing". Outrunning it by mistake should be possible, as a mechanic
+  for recon (#4).
+- **Found:** coming home it flew its own 15 m/s *plus* the vehicle's speed (up to 40 m/s), so
+  it always kept up.
+- **Done:** far off it flies straight at the vehicle at its own 54 km/h; it only takes up the
+  vehicle's speed within 60 m (fully by 20 m), to land on a moving roof, and never goes
+  faster than 65 km/h over the ground. Driving away faster than 54 km/h leaves it behind,
+  and on a low battery it comes down. **Open:** the speeds, once tried; the battery's "time
+  to come home" still assumes a vehicle standing still, so driving off it runs out without
+  having turned home earlier (on purpose, for now).
 - **Open:**
   - On a vehicle with many lamps (the tgb11's two diffs) DRONE takes a second row; fine, or shorter?
 

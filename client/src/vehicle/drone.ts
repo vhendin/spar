@@ -44,8 +44,13 @@ export const DRONE = {
   /** Closest to the ground it comes, and highest above it, metres. */
   floor: 1.5,
   ceiling: 150,
-  /** Speed going home, metres a second. */
+  /** Speed going home, metres a second (54 km/h): a vehicle driving away faster leaves it behind. */
   homeSpeed: 15,
+  /** Fastest over the ground it can go at all, metres a second (65 km/h), as when catching a roof. */
+  top: 18,
+  /** Coming home, it takes up the vehicle's speed between these distances (none further out), metres. */
+  matchNear: 20,
+  matchFar: 60,
   /** Height above the roof it flies home at, at least, metres. */
   homeHeight: 20,
   /** Sinking onto the roof at the end, metres a second. */
@@ -424,9 +429,19 @@ export class Drone {
 
   /** The velocity flying home wants: up to a safe height, across, then down onto the roof. */
   private homeward(roof: P3, ground: number, dt: number): P3 {
-    // Flown relative to the vehicle: its own way home plus the way the vehicle is going.
+    // Far off it flies straight at the vehicle at its own speed, so one driving away faster
+    // leaves it behind (and it may run out on the way). Close in it takes up the vehicle's way
+    // too, to come down on a moving roof, but never faster than it can fly.
     const w = this.homewardStill(roof, ground, dt);
-    return { x: w.x + this.roofV.x, y: w.y + (this.distance(roof) < 1 ? this.roofV.y : 0), z: w.z + this.roofV.z };
+    const d = this.distance(roof);
+    const match = 1 - smooth(d, DRONE.matchNear, DRONE.matchFar);
+    let x = w.x + this.roofV.x * match, z = w.z + this.roofV.z * match;
+    const level = Math.hypot(x, z);
+    if (level > DRONE.top) {
+      x *= DRONE.top / level;
+      z *= DRONE.top / level;
+    }
+    return { x, y: w.y + (d < 1 ? this.roofV.y : 0), z };
   }
 
   private homewardStill(roof: P3, ground: number, dt: number): P3 {
@@ -451,4 +466,10 @@ export class Drone {
     const speed = Math.min(DRONE.homeSpeed, d * 0.8) * (this.p.y < cruise - 5 && d > 40 ? 0.3 : 1);
     return { x: (dx / d) * speed, y: up, z: (dz / d) * speed };
   }
+}
+
+/** 0 at or below `a`, 1 at or above `b`, smooth between. */
+function smooth(x: number, a: number, b: number): number {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }
