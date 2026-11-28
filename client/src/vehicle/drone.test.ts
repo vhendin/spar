@@ -15,10 +15,10 @@ describe('scouting drone', () => {
     const d = new Drone();
     expect(d.key(roof, 0, 5)).toMatch(/Stop/);
     expect(d.out).toBe(false);
-    d.battery = 4;
+    d.battery = 10;
     expect(d.key(roof, 0, 0)).toBe('The drone is charging: 3%, it flies from 10% · ready in 20 s');
     d.battery = DRONE.launchAt - 0.5;
-    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 9%, it flies from 10% · ready in 2 s');
+    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 9%, it flies from 10% · ready in 1 s');
     d.battery = DRONE.battery;
     expect(d.key(roof, 0, 0.2)).toBeNull();
     expect(d.state).toBe('flying');
@@ -124,8 +124,8 @@ describe('scouting drone', () => {
   it('is sent only within the reach its charge gives', () => {
     const d = new Drone();
     const full = reconReach(DRONE.battery);
-    expect(full).toBeGreaterThan(400);
-    expect(full).toBeLessThan(550);
+    expect(full).toBeGreaterThan(1400);
+    expect(full).toBeLessThan(1700);
     expect(reconReach(DRONE.battery / 2)).toBeLessThan(full / 2);
     expect(reconReach(0)).toBe(0);
     expect(d.recon(roof, 0, { x: roof.x + full + 10, z: roof.z, name: 'x' })).toMatch(/^Too far for the drone: at 100% it reaches/);
@@ -140,7 +140,7 @@ describe('scouting drone', () => {
     const d = new Drone();
     const spot = { x: roof.x, z: roof.z + reconReach(DRONE.battery) - 5, name: 'x' };
     expect(d.recon(roof, 0, spot)).toBeNull();
-    for (let i = 0; i < 60 * 200 && d.out; i++) d.step(1 / 60, none, roof, flat);
+    for (let i = 0; i < 60 * 600 && d.out; i++) d.step(1 / 60, none, roof, flat);
     expect(d.state).toBe('docked');
     expect(d.cutShort).toBe(false);
   });
@@ -148,9 +148,9 @@ describe('scouting drone', () => {
   it('cuts a recon short when the vehicle drives off and the way home grows, and comes on home', () => {
     const d = new Drone();
     const car = { ...roof };
-    expect(d.recon(car, 0, { x: roof.x, z: roof.z + 350, name: 'x' })).toBeNull();
+    expect(d.recon(car, 0, { x: roof.x, z: roof.z + 1200, name: 'x' })).toBeNull();
     // Driving away from the spot at 8 m/s.
-    for (let i = 0; i < 60 * 60 && d.state === 'recon'; i++) {
+    for (let i = 0; i < 60 * 300 && d.state === 'recon'; i++) {
       car.z -= 8 / 60;
       d.step(1 / 60, none, car, flat);
     }
@@ -212,9 +212,8 @@ describe('scouting drone', () => {
     const left = d.battery;
     expect(left).toBeLessThan(DRONE.battery);
     fly(d, 1, none);
-    // Slower than it flies: a second on the roof gives back a third of a second of flight.
+    // A second on the roof gives back battery / charge seconds of flight.
     expect(d.battery - left).toBeCloseTo(DRONE.battery / DRONE.charge, 1);
-    expect(DRONE.charge).toBeGreaterThan(DRONE.battery);
   });
 
   it('is pushed out of a trunk sideways, or up over a low one', () => {
@@ -277,7 +276,7 @@ describe('scouting drone', () => {
     // It flew out along +z; the vehicle drives off the other way at 20 m/s (72 km/h).
     const moving = { ...roof };
     let closest = Infinity;
-    for (let i = 0; i < 60 * 200 && d.out; i++) {
+    for (let i = 0; i < 60 * 600 && d.out; i++) {
       moving.z -= 20 / 60;
       d.step(1 / 60, none, moving, flat);
       if (i > 60 * 5) closest = Math.min(closest, d.distance(moving));

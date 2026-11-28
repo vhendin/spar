@@ -11,7 +11,7 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 - **Done:**
   - Map: with a destination or marked spot set, "Send the drone here" under it, while driving
     too. A dashed mustard ring round the vehicle shows how far a recon reaches on the charge
-    now; beyond it the button gives way to "Too far for the drone: it reaches 480 m now" (or
+    now; beyond it the button gives way to "Too far for the drone: it reaches 1.6 km now" (or
     why it cannot go: out, charging, lost). Sending closes the map.
   - It rises, flies out 35 m over the ground (looking 40 m ahead to climb before a rise),
     slows into a 25 m circle round the spot, goes once round facing in, and flies home to
@@ -25,12 +25,13 @@ ones move to the bottom with the answer, so the reasoning stays findable.
     short, a chime, "recon cut short · battery low" in red. Flying home without the charge to
     reach where the vehicle is now: a chime and "can't make it back: drive towards it · 340 m".
   - The reach: out at 16 m/s, a lap of about 16 s, home at 10 m/s, up and down, with the 15 s
-    reserve, for a vehicle standing still. About 480 m on a full battery, 110 m at half.
+    reserve, for a vehicle standing still. About 1.6 km on a full battery, 660 m at half (480 m and 110 m with the 2 minutes it had at first).
 - **Not tried in the browser:** only in the tests (the dev server is yours to run).
 - **Open:**
-  - The reach is short with 2 minutes of flight: the lap, the climbs and the reserve take 40 %
-    of a full battery, so half a charge reaches only about 110 m. More flight time, or a faster
-    way out, if recon feels pointless.
+  - Then changed (2026-11-28, the user): 5 minutes of flight again (was 2), for more reach;
+    charging stays 5 minutes from flat, as fast as it flies now. Launching takes 10 % (30 s).
+    Open: is charging now too quick, and does a drone that flies 5 minutes still get left
+    behind often enough?
   - The picture in the corner draws the ground near the drone at the detail set round the
     vehicle; far out it may look coarse and without trees.
   - Taking over by click: does it get in the way of anything on the right side of the screen?
