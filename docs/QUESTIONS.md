@@ -94,6 +94,9 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   and on a low battery it comes down. **Open:** the speeds, once tried; the battery's "time
   to come home" still assumes a vehicle standing still, so driving off it runs out without
   having turned home earlier (on purpose, for now).
+- **Then asked (2026-11-28, the user):** the battery left as a percentage, not time, so the
+  driver has to work out how far it gets. **Done:** "battery 64%" in the drone's readout,
+  flying and (new) flying home, instead of "battery 1:17".
 - **Open:**
   - On a vehicle with many lamps (the tgb11's two diffs) DRONE takes a second row; fine, or shorter?
 

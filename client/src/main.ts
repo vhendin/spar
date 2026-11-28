@@ -885,16 +885,15 @@ async function start(): Promise<void> {
       // Flying home by itself while the vehicle is driven: a short line at the top.
       const why = drone.reason === 'range' ? 'out of range · ' : drone.reason === 'battery' ? 'battery low · ' : '';
       readout = `<span class="tag-name">DRONE</span><span>${why}flying home · ${formatDistance(drone.distance(roof))} away</span>`
+        + `<span class="${drone.reason === 'battery' ? 'warn' : ''}">battery ${chargeOf(drone.battery).pct}%</span>`
         + (drone.reason === 'sent' ? `<span><kbd>${key}</kbd> take it back (stopped)</span>` : '');
       if (now < droneNote.until) help = droneNote.text;
     } else if (drone.flown && !paused && !starting && !flying && !w.map.open) {
       const warn = drone.warning(roof);
       const up = drone.p.y - (w.terrain.heightAt(drone.p.x, drone.p.z) ?? drone.p.y);
-      const left = Math.max(0, Math.floor(drone.battery));
-      const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       readout = `<span class="tag-name">DRONE</span><span>${Math.round(up)} m up</span>`
         + `<span class="${warn === 'range' || drone.reason === 'range' ? 'warn' : ''}">${formatDistance(drone.distance(roof))} away</span>`
-        + `<span class="${warn === 'battery' || drone.reason === 'battery' ? 'warn' : ''}">battery ${clock}</span>`;
+        + `<span class="${warn === 'battery' || drone.reason === 'battery' ? 'warn' : ''}">battery ${chargeOf(drone.battery).pct}%</span>`;
       if (warn) readout += `<span class="warn">${warn === 'range' ? 'near the end of its range' : 'battery low soon'}</span>`;
       help = touch.shown
         ? 'Drone · the stick flies forward, back and sideways · Up and Down on the right · swipe to turn and tilt · the drone button brings it home'
