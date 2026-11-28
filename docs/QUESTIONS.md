@@ -5,6 +5,34 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
+### Drone running out and recon (#5, #4: decided, not built yet)
+
+- **Asked:** a drone that runs out of charge comes down and has to be recovered, by its owner
+  or another player (#5); sent from the map to scout while you drive, as far as its charge
+  allows, warning when it cannot make it back (#4). (2026-11-28)
+- **Decided (2026-11-28):**
+  - The charge is kept across reloads, and gains what it would have charged in the time away.
+  - Flown by hand it still turns home by itself in time. It runs out only when the way home
+    grows longer than planned: the vehicle drives away, or on a recon.
+  - Running out, it glides down where it is and lies intact with its light blinking slowly.
+    Picked up, it charges from 0 %.
+  - Picking up: drive within about 10 m, stopped, and press the drone key ("Pick up the
+    drone"). Its spot shows on the map and the compass until then.
+  - Another player can pick it up: it rides on their roof (they cannot fly it) and hops back to
+    the owner's within about 30 m ("Driver 9 brought back your drone").
+  - Never recovered (a region change, the carrier leaving): after 30 minutes of play without
+    it, a new, flat one arrives on the roof and the old one goes.
+  - Recon: pick a spot on the map and send it, while driving too. It circles the spot once,
+    filling in the map, then flies home to wherever the vehicle is.
+  - While it is out, a small live view from its camera shows in a corner; a tap or key takes
+    over (stopped only).
+  - Range: the charge alone, for recon and flying by hand (the 1 km limit goes). The map shows
+    a ring of how far it can go; a spot beyond it cannot be picked.
+  - Short of charge on the way home: a line and a chime ("The drone can't make it back: drive
+    towards it", with its distance), the recon cut short, and it keeps coming. Met in time it
+    lands; if not, it glides down.
+- **Order:** #5 next, then #4; stopping after each.
+
 ### Drone charging (#3, this commit; step 1 of 3 for the drone's recon, #4)
 
 - **Asked:** recharging after a flight, slower than flying; it launches from 10 %, full or
@@ -22,7 +50,6 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   (pulsing slowly on the roof, steady while out) and green when full. The dash's lamps now
   wrap to a second row rather than squeezing their words onto two lines.
 - **Open:**
-  - A reload starts with a full battery.
   - On a vehicle with many lamps (the tgb11's two diffs) DRONE takes a second row; fine, or shorter?
 
 ### Ground anchor (56075a4, 87de128)
