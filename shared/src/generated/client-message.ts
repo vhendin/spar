@@ -21,7 +21,8 @@ export type ClientMessage =
   | Pause
   | Share
   | Arrived
-  | Camp;
+  | Camp
+  | TakeDrone;
 
 /**
  * First message on a new connection, with the driver's name and colour.
@@ -300,12 +301,20 @@ export interface VehicleSnapshot {
   wading: number;
   winch?: SnapshotWinch;
   /**
-   * The driver's scouting drone while it is out: position (metres) and facing (radians, 0 along +z). Left out while it sits on the roof.
+   * The driver's scouting drone while it is out or lying where it came down: position (metres) and facing (radians, 0 along +z). Left out while it sits on the roof or is carried.
    *
    * @minItems 4
    * @maxItems 4
    */
   drone?: [number, number, number, number];
+  /**
+   * The drone came down with a flat battery and lies at `drone`, to be picked up.
+   */
+  droneDown?: boolean;
+  /**
+   * Another driver has picked up this driver's downed drone and is bringing it back: their id.
+   */
+  droneCarrier?: string;
 }
 /**
  * The winch's cable while it is out, so others can draw it. Left out while it is on the drum.
@@ -864,4 +873,14 @@ export interface CampPlace {
    * Metres south.
    */
   z: number;
+}
+/**
+ * This driver picked up another driver's downed drone, to bring it back to them.
+ */
+export interface TakeDrone {
+  type: 'takeDrone';
+  /**
+   * The driver whose drone it is.
+   */
+  of: string;
 }

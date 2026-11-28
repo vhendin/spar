@@ -430,6 +430,35 @@ export class Others {
     return { x, z };
   }
 
+  /** Others' drones lying where they came down, in `region`. */
+  downedDrones(region: string): { id: string; name: string; x: number; y: number; z: number }[] {
+    const out: { id: string; name: string; x: number; y: number; z: number }[] = [];
+    for (const [id, o] of this.others) {
+      const s = o.track.latest;
+      if (!s || o.away || s.region !== region || !s.droneDown || s.droneCarrier || !s.drone) continue;
+      out.push({ id, name: o.player.name, x: s.drone[0]!, y: s.drone[1]!, z: s.drone[2]! });
+    }
+    return out;
+  }
+
+  /** How another driver's drone stands, from what they last sent; null when they are gone. */
+  droneOf(id: string): { down: boolean; carrier: string | null } | null {
+    const o = this.others.get(id);
+    const s = o?.track.latest;
+    if (!o || !s || o.away) return null;
+    return { down: !!s.droneDown, carrier: s.droneCarrier ?? null };
+  }
+
+  /** The drivers whose drones `me` is bringing back, with where they are (null when not on the road). */
+  dronesCarried(me: string): { id: string; name: string; at: { region: string; x: number; z: number } | null }[] {
+    const out: { id: string; name: string; at: { region: string; x: number; z: number } | null }[] = [];
+    for (const [id, o] of this.others) {
+      const s = o.track.latest;
+      if (s?.droneCarrier === me && !o.away) out.push({ id, name: o.player.name, at: this.whereIs(id) });
+    }
+    return out;
+  }
+
   /** The other vehicles in our region, for the map. */
   markers(): Marker[] {
     const out: Marker[] = [];
@@ -587,7 +616,7 @@ export class Others {
       view.render(1);
       view.setLights(pose.lights, pose.braking);
       this.drawCable(o, pose, def, camera, around);
-      this.drawDrone(o, s.drone, dt, camera);
+      this.drawDrone(o, s.droneCarrier ? undefined : s.drone, dt, camera, !!s.droneDown);
       const distance = view.group.position.distanceTo(camera.position);
       if (pose.lights) lit.push({ o, distance });
       this.effects(o, vehicle, view, s.jump, now, pose.paused ? 0 : dt, distance, camera, around);
@@ -623,7 +652,7 @@ export class Others {
   }
 
   /** Its drone where `at` (x, y, z, yaw) puts it, or put away when that is left out. */
-  private drawDrone(o: Other, at: number[] | undefined, dt: number, camera: THREE.Camera): void {
+  private drawDrone(o: Other, at: number[] | undefined, dt: number, camera: THREE.Camera, down = false): void {
     if (!at || at.length < 4) return this.putDroneAway(o);
     const [x, y, z, yaw] = at as [number, number, number, number];
     if (!o.drone) {
@@ -641,8 +670,8 @@ export class Others {
     d.v.set(x - d.p.x, y - d.p.y, z - d.p.z).multiplyScalar(8);
     d.p.lerp(this.lo.set(x, y, z), k);
     d.yaw += (Math.atan2(Math.sin(yaw - d.yaw), Math.cos(yaw - d.yaw))) * k;
-    d.view.update(dt, d.p, d.yaw, d.v, true);
-    d.sound?.update(true, d.p.x, d.p.y, d.p.z, thrustOf(d.v, d.before, dt));
+    d.view.update(dt, d.p, d.yaw, d.v, !down, down);
+    d.sound?.update(!down, d.p.x, d.p.y, d.p.z, thrustOf(d.v, d.before, dt));
     // "Name's drone" over it, near enough.
     const width = window.innerWidth, height = window.innerHeight;
     this.at.copy(d.p).setY(d.p.y + 0.6);
@@ -653,7 +682,7 @@ export class Others {
       d.tag.style.display = 'none';
       return;
     }
-    const text = `${o.player.name}'s drone`;
+    const text = `${o.player.name}'s drone${down ? ' · out of charge' : ''}`;
     if (d.tag.textContent !== text) d.tag.textContent = text;
     d.tag.style.display = 'flex';
     d.tag.style.opacity = String(Math.min(1, fade));

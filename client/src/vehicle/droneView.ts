@@ -51,8 +51,11 @@ export class DroneView {
     this.group.add(this.body);
   }
 
-  /** Where it is, facing `yaw` (0 along +z), moving at `v`; `spinning` false on the roof. */
-  update(dt: number, p: { x: number; y: number; z: number }, yaw: number, v: { x: number; z: number }, spinning: boolean): void {
+  /**
+   * Where it is, facing `yaw` (0 along +z), moving at `v`; `spinning` false on the roof or
+   * fallen; `down` lying where it came down, its light blinking slowly.
+   */
+  update(dt: number, p: { x: number; y: number; z: number }, yaw: number, v: { x: number; z: number }, spinning: boolean, down = false): void {
     this.group.position.set(p.x, p.y, p.z);
     this.group.rotation.set(0, yaw, 0);
     // Leaning into its motion: forward tips the nose down.
@@ -64,9 +67,10 @@ export class DroneView {
     this.lean.y += (want(side) - this.lean.y) * k;
     this.body.rotation.set(this.lean.x, 0, -this.lean.y);
     for (const r of this.rotors) r.visible = spinning;
-    this.clock = (this.clock + dt) % BLINK_EVERY;
-    this.light.visible = !spinning || this.clock < BLINK_FOR;
-    this.lightMaterial.color.setHex(spinning ? 0xff3a2a : 0x5a1410);
+    const every = down ? BLINK_EVERY * 3 : BLINK_EVERY;
+    this.clock = (this.clock + dt) % every;
+    this.light.visible = (!spinning && !down) || this.clock < BLINK_FOR * (down ? 2 : 1);
+    this.lightMaterial.color.setHex(spinning || down ? 0xff3a2a : 0x5a1410);
   }
 
   dispose(): void {

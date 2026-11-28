@@ -463,6 +463,10 @@ describe('websocket', () => {
     // Everyone hears it, each with their own ack.
     expect(await c.waitFor('towing', (m) => m.cables.length === 1)).toMatchObject({ ack: 1 });
 
+    // Picking up Bo's downed drone: only Bo hears it, with who has it.
+    a.ws.send(JSON.stringify({ type: 'takeDrone', of: b.id }));
+    expect(await b.next('takeDrone')).toEqual({ type: 'takeDrone', by: a.id });
+
     // Bo's browser hands his vehicle over; his controls go to Anna's.
     const state = {
       vehicle: 'tgb11', jump: 0, p: [20, 2, 3], q: [0, 0, 0, 1], v: [0, 0, 0], w: [0, 0, 0],

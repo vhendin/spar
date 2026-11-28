@@ -33,7 +33,8 @@ import { Beams, VehicleView } from './vehicle/view';
 import { standIns, WarmUp } from './warmUp';
 import { Winch, type WinchControls } from './vehicle/winch';
 import { WinchView } from './vehicle/winchView';
-import { Drone, chargeOf, type DroneControls, type Obstacle, type P3 } from './vehicle/drone';
+import { droneSaved, loadDrone, restoreDrone, storeDrone } from './vehicle/droneSave';
+import { Drone, DRONE, chargeOf, type DroneControls, type Obstacle, type P3 } from './vehicle/drone';
 import { DroneSound, thrustOf } from './audio/droneSound';
 import { DroneView } from './vehicle/droneView';
 import { Dashboard } from './ui/dashboard';
@@ -543,6 +544,12 @@ async function start(): Promise<void> {
     } else if (o.kind === 'night') {
       parts = [['Resting at '], [o.place.name, 'place'], [o.with.length ? ` with ${o.with.join(' and ')}` : ''], [touchShown ? ' · tap to wake at dawn' : ' · any key to wake at dawn']];
     }
+    if (!parts.length && droneOffer.kind !== 'none') {
+      const tap = touchShown ? ' · tap here' : ' · Q';
+      parts = droneOffer.kind === 'own'
+        ? [['Pick up '], ['your drone', 'place'], [tap]]
+        : [['Pick up '], [`${droneOffer.name}'s drone`, 'place'], [` to bring it back${tap}`]];
+    }
     if (!parts.length) parts = trailParts(trailOffer, touchShown);
     const text = parts.map((p) => p.join('|')).join('/');
     if (text !== campShown) {
@@ -564,6 +571,7 @@ async function start(): Promise<void> {
     if (campOffer.kind === 'offer') campHere(w);
     else if (campOffer.kind === 'waiting') campLeave(w);
     else if (campOffer.kind === 'night') connection?.send({ type: 'camp', region: w.index.name, action: 'wake' });
+    else if (droneOffer.kind !== 'none') droneKey(w);
     else trailAction(w);
   });
 
@@ -745,6 +753,20 @@ async function start(): Promise<void> {
   const tiltDrone = (by: number): void => {
     droneTilt = Math.max(-0.2, Math.min(1.5, droneTilt + by));
   };
+  /** Kept from before a reload: put back once the first region is known. */
+  let droneSave = loadDrone();
+  let droneSavedAt = 0;
+  const saveDrone = (): void => {
+    if (droneSave === null) storeDrone(droneSaved(drone, Date.now()));
+  };
+  window.addEventListener('pagehide', saveDrone);
+  /** Seconds the driver carrying our drone back has been out of sight (gone, after a while). */
+  let carrierGone = 0;
+  /** The drivers whose drones we are bringing back, last frame. */
+  const carrying = new Map<string, string>();
+  /** A downed drone within reach of the roof: ours, or another driver's to bring back. */
+  let droneOffer: { kind: 'none' } | { kind: 'own' } | { kind: 'other'; id: string; name: string } = { kind: 'none' };
+  const DRONE_MARK = '#c2533f';
   /** Why the drone key did nothing, shown for a moment. */
   let droneNote = { text: '', until: 0 };
   const NO_DRONE: DroneControls = { forward: 0, turn: 0, climb: 0 };
@@ -831,7 +853,20 @@ async function start(): Promise<void> {
     return Math.atan2(vehicleForward.x, vehicleForward.z);
   };
   const droneKey = (w: World): void => {
+    const o = droneOffer;
+    if (o.kind === 'other' && !drone.flown) {
+      const why = Math.abs(w.sim.speed) > DRONE.still ? `Stop the vehicle to pick up ${o.name}'s drone` : null;
+      if (!why) {
+        connection?.send({ type: 'takeDrone', of: o.id });
+        carrying.set(o.id, o.name);
+        chat.add(`Picked up ${o.name}'s drone: drive to ${o.name} to bring it back`);
+      }
+      droneNote = { text: why ?? '', until: why ? performance.now() + 2500 : 0 };
+      return;
+    }
+    const was = drone.state;
     const why = drone.key(roofOf(w), yawOf(w), w.sim.speed);
+    if (was === 'down' && drone.state === 'docked') chat.add('Picked up the drone: it charges on the roof');
     droneNote = { text: why ?? '', until: why ? performance.now() + 2500 : 0 };
     if (drone.state === 'flying') holdPointer();
   };
@@ -843,7 +878,10 @@ async function start(): Promise<void> {
     const now = performance.now();
     const pad = gamepad.pad !== null;
     const key = pad ? buttonName(gamepad.bindings.drone) : 'Q';
-    if (drone.state === 'home' && !paused && !starting && !flying && !w.map.open) {
+    if (drone.state === 'falling' && !paused && !starting && !flying && !w.map.open) {
+      readout = `<span class="tag-name">DRONE</span><span class="warn">out of charge · coming down · ${formatDistance(drone.distance(roof))} away</span>`;
+      if (now < droneNote.until) help = droneNote.text;
+    } else if (drone.state === 'home' && !paused && !starting && !flying && !w.map.open) {
       // Flying home by itself while the vehicle is driven: a short line at the top.
       const why = drone.reason === 'range' ? 'out of range · ' : drone.reason === 'battery' ? 'battery low · ' : '';
       readout = `<span class="tag-name">DRONE</span><span>${why}flying home · ${formatDistance(drone.distance(roof))} away</span>`
@@ -1378,14 +1416,19 @@ async function start(): Promise<void> {
       if (paused) resume();
     }
   };
+  /** Drones lying where they came down here: ours, and the others'. */
+  const downedOnMap = (w: World): { x: number; z: number; name: string }[] => [
+    ...(drone.state === 'down' ? [{ x: drone.p.x, z: drone.p.z, name: 'Your drone' }] : []),
+    ...others.downedDrones(w.index.name).map((d) => ({ x: d.x, z: d.z, name: `${d.name}'s drone` })),
+  ];
   /** Where the vehicle is and faces, or the camera when flying. */
   const mapState = (w: World): MapState => {
     if (flying) {
       const f = camera.getWorldDirection(new THREE.Vector3());
-      return { x: camera.position.x, z: camera.position.z, heading: THREE.MathUtils.radToDeg(Math.atan2(f.x, -f.z)), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers() };
+      return { x: camera.position.x, z: camera.position.z, heading: THREE.MathUtils.radToDeg(Math.atan2(f.x, -f.z)), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers(), drones: downedOnMap(w) };
     }
     const p = w.sim.body.translation();
-    return { x: p.x, z: p.z, heading: headingOf(w), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers() };
+    return { x: p.x, z: p.z, heading: headingOf(w), destination: guide.destination, shared: shared?.destination ?? null, others: others.markers(), drones: downedOnMap(w) };
   };
   const toggleMap = (): void => {
     if (!world) return;
@@ -1835,6 +1878,9 @@ async function start(): Promise<void> {
       if (msg.state === 'night' && msg.ready.includes(towing.me) && !night) startNight(w, msg);
       else if (msg.state === 'morning' && night?.place.id === msg.place.id) endNight(w);
     },
+    takeDrone: (msg) => {
+      if (drone.carriedBy(msg.by)) chat.add(`${playerName(msg.by)} picked up your drone and is bringing it back`);
+    },
     arrived: (msg) => {
       const w = world;
       if (!w || msg.region !== w.index.name) return;
@@ -2104,7 +2150,7 @@ async function start(): Promise<void> {
     const ws = world?.winch.state;
     touch.poll(!!world && !paused && !starting && !flying && !world.map.open && !garage.open, {
       drone: drone.flown,
-      droneCharge: { ...chargeOf(drone.battery), out: drone.out },
+      droneCharge: { ...chargeOf(drone.battery), out: drone.out, lost: drone.lost },
       winch: ws === 'choosing' ? 'choosing' : ws === 'hooked' || ws === 'carrying' ? 'hooked' : 'idle',
     });
     minimap.always = touch.inUse;
@@ -2209,19 +2255,64 @@ async function start(): Promise<void> {
       timer.lap('physics');
       w.view.render(w.unplaced ? 1 : owed / STEP);
       // The drone: put away whenever the vehicle is put somewhere new, else flown or charging.
+      // One lost (fallen) stays where it lies; in another region it waits there.
       if (jumps !== droneJump || starting || w.unplaced) {
         droneJump = jumps;
-        drone.dock();
+        if (droneSave) restoreDrone(drone, droneSave, Date.now(), w.index.name);
+        droneSave = null;
+        if (drone.lost) drone.enter(w.index.name);
+        else drone.dock();
       }
       const roof = roofOf(w);
       const piloting = drone.flown && !flying && !w.map.open && !paused;
       Object.assign(droneBefore, drone.v);
-      if (!paused) drone.step(dt, piloting ? input.drone() : NO_DRONE, roof, (x, z) => w.terrain.heightAt(x, z), droneSolids(w));
+      if (!paused && !starting) {
+        drone.step(dt, piloting ? input.drone() : NO_DRONE, roof, (x, z) => w.terrain.heightAt(x, z), droneSolids(w));
+        if (drone.lost && !drone.region) drone.region = w.index.name;
+        if (drone.replaced()) chat.add('A new drone is on the roof, flat: the old one was lost too long');
+      }
+      // Brought back by another driver: back on the roof once they are near; dropped where they
+      // were last seen if they are gone a while.
+      if (drone.state === 'carried' && drone.carrier) {
+        const c = others.whereIs(drone.carrier);
+        carrierGone = c ? 0 : carrierGone + dt;
+        if (c && c.region === w.index.name && Math.hypot(c.x - roof.x, c.z - roof.z) < 30) {
+          drone.recover(0);
+          chat.add(`${c.name} brought back your drone: it charges on the roof`);
+        } else if (carrierGone > 10) {
+          drone.state = 'down';
+          drone.carrier = null;
+          chat.add('The driver bringing back your drone has gone: it lies where it fell');
+        }
+      } else carrierGone = 0;
+      // Those whose drones we bring back (from the moment we picked one up, before its owner
+      // says so): told when it is handed over, forgotten if someone else has it or they leave.
+      for (const c of others.dronesCarried(towing.me)) if (!carrying.has(c.id)) carrying.set(c.id, c.name);
+      for (const [id, name] of carrying) {
+        const st = others.droneOf(id);
+        if (st && (st.down || st.carrier === towing.me)) continue;
+        if (st && !st.carrier) chat.add(`You brought ${name} their drone`);
+        carrying.delete(id);
+      }
+      // Within reach of a downed drone: offered to pick it up.
+      droneOffer = { kind: 'none' };
+      if (!drone.flown && !flying && !w.map.open && !paused && !starting) {
+        const reach = (x: number, y: number, z: number): boolean => Math.hypot(x - roof.x, z - roof.z) <= DRONE.reach && Math.abs(y - roof.y) < 6;
+        if (drone.state === 'down' && reach(drone.p.x, drone.p.y, drone.p.z)) droneOffer = { kind: 'own' };
+        else {
+          const other = others.downedDrones(w.index.name).find((d) => reach(d.x, d.y, d.z));
+          if (other) droneOffer = { kind: 'other', id: other.id, name: other.name };
+        }
+      }
+      if (droneSave === null && now - droneSavedAt > 5000) {
+        droneSavedAt = now;
+        saveDrone();
+      }
       if (piloting) tiltDrone(input.tilt() * dt * 1.2);
       // The pointer let go once the drone flies home or lands (the free camera keeps its own).
       if (!flying && document.pointerLockElement === canvas && (!droneLooking() || w.map.open)) document.exitPointerLock();
-      droneView.group.visible = drone.out && !starting;
-      droneView.update(paused ? 0 : dt, drone.p, drone.yaw, drone.v, true);
+      droneView.group.visible = (drone.out || drone.state === 'down') && !starting;
+      droneView.update(paused ? 0 : dt, drone.p, drone.yaw, drone.v, drone.state === 'flying' || drone.state === 'home', drone.state === 'down');
       // Back on the roof: the driving camera picks up where the vehicle is.
       if (droneWasOut && !drone.flown) chase.reset();
       droneWasOut = drone.flown;
@@ -2296,10 +2387,12 @@ async function start(): Promise<void> {
           braking: w.sim.drivetrain.gear > 0 ? controls.brake > 0.05 : controls.throttle > 0.05,
           winch: w.winch.info(),
         });
-        if (drone.out) {
+        if (drone.out || drone.state === 'down') {
           const r = (x: number): number => Math.round(x * 100) / 100;
           snapshot.drone = [r(drone.p.x), r(drone.p.y), r(drone.p.z), r(drone.yaw)];
         }
+        if (drone.state === 'down') snapshot.droneDown = true;
+        if (drone.state === 'carried' && drone.carrier) snapshot.droneCarrier = drone.carrier;
         connection?.send({ type: 'state', vehicle: snapshot });
         if (ghosts) for (const g of ghosts.follow(snapshot, now)) others.receive(g.id, g.snapshot, now);
       } else if (!onRoad && present) {
@@ -2408,7 +2501,7 @@ async function start(): Promise<void> {
       audio.inside = inside;
       audio.listen(camera);
       // The drone's rotors, softer heard from its own camera.
-      droneSound.update(drone.out && !starting, drone.p.x, drone.p.y, drone.p.z, thrustOf(drone.v, droneBefore, paused ? 0 : dt), drone.flown && !flying ? 0.6 : 1);
+      droneSound.update((drone.state === 'flying' || drone.state === 'home') && !starting, drone.p.x, drone.p.y, drone.p.z, thrustOf(drone.v, droneBefore, paused ? 0 : dt), drone.flown && !flying ? 0.6 : 1);
       w.sound.update(paused ? 0 : dt, w.sim, w.view.group, w.unplaced ? 0 : w.sim.pedal, env.weather.wetness, w.obstacles?.cracks.splice(0) ?? [], impacts.splice(0), w.unplaced);
       const spec = w.sim.def.winch;
       w.sound.winch(paused ? 0 : dt, {
@@ -2506,7 +2599,12 @@ async function start(): Promise<void> {
       const checkpoint = w.trails.nextCheckpoint;
       const course = w.trails.current;
       const checkpointMark = checkpoint && course ? { x: checkpoint.x, z: checkpoint.z, name: checkpoint === course.checkpoints[course.checkpoints.length - 1] ? 'End of the trail' : `Checkpoint ${course.checkpoints.indexOf(checkpoint)} of ${course.checkpoints.length - 1}`, color: CHECKPOINT_COLOR } : null;
-      compass.update(guiding, bearing(0, 0, compassLook.x, compassLook.z), from, [checkpointMark, guide.mark, sharedGuide.mark].filter((m) => m !== null));
+      // Our drone lying where it fell; the drivers whose drones we bring back.
+      const droneMarks = [
+        ...(drone.state === 'down' ? [{ x: drone.p.x, z: drone.p.z, name: 'Your drone', color: DRONE_MARK }] : []),
+        ...[...carrying.keys()].map((id) => others.whereIs(id)).filter((c) => c !== null && c.region === w.index.name).map((c) => ({ x: c!.x, z: c!.z, name: `${c!.name}'s drone to them`, color: DRONE_MARK })),
+      ];
+      compass.update(guiding, bearing(0, 0, compassLook.x, compassLook.z), from, [checkpointMark, guide.mark, sharedGuide.mark, ...droneMarks].filter((m) => m !== null));
 
       // On its side or roof and not going anywhere: say how to get back on the wheels.
       const lying = !w.unplaced && !flying && !w.sim.beingRighted && w.sim.upright < 0.4 && Math.abs(w.sim.speed) < 2;
@@ -2519,7 +2617,7 @@ async function start(): Promise<void> {
 
       dash.visible = !flying && !drone.flown && !w.unplaced && !night;
       const gauge = w.winch.state === 'hooked' ? { load: w.winch.load, tension: w.winch.tension, length: w.winch.length } : null;
-      if (!flying && !w.unplaced) dash.update(dt, w.sim, { lights: lamps ?? env.dark, autoLights: lamps === null, parked: controls.handbrake || (!towing.following && w.sim.holding), drone: { ...chargeOf(drone.battery), out: drone.out } }, gauge);
+      if (!flying && !w.unplaced) dash.update(dt, w.sim, { lights: lamps ?? env.dark, autoLights: lamps === null, parked: controls.handbrake || (!towing.following && w.sim.holding), drone: { ...chargeOf(drone.battery), out: drone.out, lost: drone.lost } }, gauge);
       hint.style.opacity = now < hintUntil && !paused && winchShown === '' ? '1' : '0';
       timer.lap('hud');
     }

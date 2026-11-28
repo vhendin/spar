@@ -35,7 +35,7 @@ export interface TouchScene {
   drone: boolean;
   winch: 'idle' | 'choosing' | 'hooked';
   /** The drone's charge, for the ring round its button; left out, no ring. */
-  droneCharge?: { pct: number; level: ChargeLevel; out: boolean };
+  droneCharge?: { pct: number; level: ChargeLevel; out: boolean; lost?: boolean };
 }
 
 const ICONS = {
@@ -226,7 +226,7 @@ export class TouchControls implements TouchDrive {
     // The ring round the drone button fills with its charge: red below what it launches on,
     // yellow (pulsing while it charges on the roof) and green when full.
     const c = scene.droneCharge;
-    const shown = c ? `${c.pct} ${c.level} ${c.out}` : '';
+    const shown = c ? `${c.pct} ${c.level} ${c.out} ${c.lost}` : '';
     if (shown !== this.chargeShown) {
       this.chargeShown = shown;
       const b = this.droneButton;
@@ -234,7 +234,7 @@ export class TouchControls implements TouchDrive {
         b.style.setProperty('--charge', `${c.pct}%`);
         b.dataset.charge = c.level;
         b.classList.toggle('out', c.out);
-        b.setAttribute('aria-label', `Drone, ${c.pct}% charged: launch, back to driving`);
+        b.setAttribute('aria-label', c.lost ? 'Drone, down: pick it up' : `Drone, ${c.pct}% charged: launch, back to driving`);
       } else delete b.dataset.charge;
     }
     this.tappedNow = this.taps;

@@ -522,6 +522,13 @@ export function createGameServer(config: ServerConfig, deps: { access?: AccessVe
           if (to) send(to, { type: 'drive', from: player.id, controls: msg.controls });
           break;
         }
+        case 'takeDrone': {
+          // To the drone's owner, in the same region; their browser decides whether it still lies there.
+          const to = socketOf(msg.of);
+          const owner = to && joined.get(to);
+          if (to && to !== ws && owner?.region === player.region) send(to, { type: 'takeDrone', by: player.id });
+          break;
+        }
         case 'handover': {
           const to = socketOf(msg.to);
           if (to && to !== ws) send(to, { type: 'handover', from: player.id, vehicle: msg.vehicle, state: msg.state });

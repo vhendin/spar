@@ -73,7 +73,7 @@ export interface Lamps {
   /** Parking brake held, by the driver or because the vehicle stands still. */
   parked: boolean;
   /** The drone's charge; left out, no lamp. */
-  drone?: { pct: number; level: ChargeLevel; out: boolean };
+  drone?: { pct: number; level: ChargeLevel; out: boolean; lost?: boolean };
 }
 
 /** The winch while hooked on, for its gauge. */
@@ -253,7 +253,7 @@ export class Dashboard {
     const c = lamps.drone;
     l.drone.style.display = c ? '' : 'none';
     if (c) {
-      const text = c.level === 'full' ? 'DRONE' : `DRONE ${c.pct}%`;
+      const text = c.lost ? 'DRONE DOWN' : c.level === 'full' ? 'DRONE' : `DRONE ${c.pct}%`;
       if (l.drone.textContent !== text) l.drone.textContent = text;
       if (l.drone.dataset.charge !== c.level) l.drone.dataset.charge = c.level;
       l.drone.classList.toggle('out', c.out);

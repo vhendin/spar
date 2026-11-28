@@ -5,7 +5,36 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
-### Drone running out and recon (#5, #4: decided, not built yet)
+### Drone running out (#5, this commit; step 2 of 3)
+
+- **Asked and decided:** below, under "Drone running out and recon".
+- **Done:**
+  - The charge is kept in the browser (`spar.drone`), and on a reload it has charged for the
+    time away. A drone that was flying at the reload is back on the roof.
+  - Out of charge in the air (only when the way home grew, as when driving away from it while
+    it comes home), it stops its rotors and sinks at 3.5 m/s, drifting to a stop, through any
+    trees, down to the ground. "DRONE · out of charge · coming down" at the top.
+  - Lying there its light blinks slowly; "Your drone · 240 m" on the compass, a red mark on
+    the map and the minimap, "DRONE DOWN" on the dash. Within 10 m, stopped: "Pick up your
+    drone · Q" (a tap on the line, or the drone button). It goes on the roof flat and charges.
+    Pressing the key from afar says how far it is and when a new one comes.
+  - In another region it waits where it fell. After 30 minutes of play lost, a new, flat one is
+    on the roof ("the old one was lost too long").
+  - Others see it lying there ("Driver 4's drone · out of charge") and on their map. Within
+    10 m they are offered to pick it up; the owner is told and their drone is shown as being
+    brought back (a compass mark to the owner for the one carrying it). Within 30 m of the
+    owner it is on the owner's roof, and both are told. If the one carrying it leaves for 10 s
+    it lies where it fell again. Carried, it is inside their vehicle, not on its roof.
+  - Protocol 12: `droneDown` and `droneCarrier` in the snapshot, `takeDrone` both ways.
+- **Tried:** in the proving ground, a drone left lying 10 m away (picked up, the save kept),
+  and two browsers: one picking up the other's drone and bringing it back. Not tried in the
+  browser: the drone running out in flight (in the tests only).
+- **Open:**
+  - Lying in the grass it is hard to see beyond 20 m; the compass and the map find it. A taller
+    mark when near (a red light beam, like the checkpoints)?
+  - Protocol 12: the Docker image of the game server must be rebuilt (`docker compose up -d --build`) before it takes these clients.
+
+### Drone running out and recon (#5 built above; #4 decided, not built yet)
 
 - **Asked:** a drone that runs out of charge comes down and has to be recovered, by its owner
   or another player (#5); sent from the map to scout while you drive, as far as its charge

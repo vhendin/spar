@@ -25,6 +25,7 @@ export interface ConnectionHandlers {
   share?(msg: Of<'share'>): void;
   arrived?(msg: Of<'arrived'>): void;
   camp?(msg: Of<'camp'>): void;
+  takeDrone?(msg: Of<'takeDrone'>): void;
 }
 
 /** The driver as others see them, sent on joining and whenever it changes. */
@@ -140,6 +141,9 @@ export class Connection {
           break;
         case 'camp':
           this.on.camp?.(msg);
+          break;
+        case 'takeDrone':
+          this.on.takeDrone?.(msg);
           break;
         case 'error':
           // A version mismatch will not fix itself by retrying; a refused message is only that one.

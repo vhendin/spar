@@ -2,6 +2,9 @@
 // driver to look at the way ahead, and back home to the roof by itself when sent, at the end
 // of its range, or before its battery runs out. The ground, trees, rocks and buildings stop it:
 // it slides along them, and flying home it climbs over what is in the way.
+// Should the battery run out all the same (the vehicle drove away while it came home), it
+// glides down where it is and lies there, intact, until the driver (or another driver) picks
+// it up; after half an hour of play without it a new one comes, flat.
 
 export interface P3 {
   x: number;
@@ -54,6 +57,12 @@ export const DRONE = {
   warnBattery: 30,
   /** The vehicle must be slower than this (m/s) to launch. */
   still: 1,
+  /** Sinking with a flat battery, metres a second. */
+  fall: 3.5,
+  /** Metres from the roof (level) within which a downed drone can be picked up. */
+  reach: 10,
+  /** Seconds of play without it before a new one comes. */
+  replace: 30 * 60,
 } as const;
 
 /**
@@ -103,9 +112,17 @@ export function chargeOf(battery: number): { pct: number; level: ChargeLevel } {
   return { pct, level: battery < DRONE.launchAt ? 'low' : battery >= DRONE.battery ? 'full' : 'charging' };
 }
 
-export type DroneState = 'docked' | 'flying' | 'home';
+/**
+ * docked on the roof; flying by hand; home flying back by itself; falling with a flat battery;
+ * down lying where it fell; carried by another driver bringing it back; away down in another
+ * region.
+ */
+export type DroneState = 'docked' | 'flying' | 'home' | 'falling' | 'down' | 'carried' | 'away';
 /** Why it is flying home. */
 export type HomeReason = 'sent' | 'range' | 'battery';
+
+/** Distance as it is said: tens of metres, else kilometres. */
+const say = (m: number): string => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 
 const TAU = Math.PI * 2;
 const wrap = (a: number): number => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
@@ -129,9 +146,20 @@ export class Drone {
   /** Where the roof was last step, and how fast it moves: flying home it catches a moving vehicle. */
   private lastRoof: P3 | null = null;
   private readonly roofV: P3 = { x: 0, y: 0, z: 0 };
+  /** Seconds of play since it was lost (fell), for the new one after DRONE.replace. */
+  lostFor = 0;
+  /** Down, carried or away: the region it lies in, and who carries it. */
+  region: string | null = null;
+  carrier: string | null = null;
 
+  /** In the air, by hand or by itself. */
   get out(): boolean {
-    return this.state !== 'docked';
+    return this.state === 'flying' || this.state === 'home' || this.state === 'falling';
+  }
+
+  /** Not on the roof and not flying: fallen and waiting to be picked up or brought back. */
+  get lost(): boolean {
+    return this.state === 'falling' || this.state === 'down' || this.state === 'carried' || this.state === 'away';
   }
 
   /** Flown by the driver (rather than docked or flying home by itself while they drive on). */
@@ -151,7 +179,7 @@ export class Drone {
 
   /** Close to the end of its range or battery: the driver is warned. */
   warning(roof: P3): 'range' | 'battery' | null {
-    if (!this.out) return null;
+    if (this.state !== 'flying' && this.state !== 'home') return null;
     if (this.battery < this.needed(roof) + DRONE.warnBattery) return 'battery';
     if (this.distance(roof) > DRONE.range - DRONE.warnRange) return 'range';
     return null;
@@ -159,7 +187,7 @@ export class Drone {
 
   /** Why it cannot launch now, or null when it can. */
   cannotLaunch(speed: number): string | null {
-    if (this.out) return null;
+    if (this.state !== 'docked') return null;
     if (Math.abs(speed) > DRONE.still) return 'Stop the vehicle to launch the drone';
     if (this.battery < DRONE.launchAt) {
       const wait = ((DRONE.launchAt - this.battery) * DRONE.charge) / DRONE.battery;
@@ -175,6 +203,7 @@ export class Drone {
    * flying home when it was only sent there. A message when nothing happens, else null.
    */
   key(roof: P3, yaw: number, speed: number): string | null {
+    if (this.lost) return this.pickUp(roof, speed);
     if (this.state === 'docked') {
       const why = this.cannotLaunch(speed);
       if (why) return why;
@@ -198,6 +227,58 @@ export class Drone {
       return null;
     }
     return this.reason === 'battery' ? 'The battery is low: the drone is coming home' : 'Out of range: the drone is coming home';
+  }
+
+  /**
+   * The drone key while it is lost: picks it up when the vehicle stands still within reach,
+   * else says where it is. Null when picked up.
+   */
+  pickUp(roof: P3, speed: number): string | null {
+    const minutes = Math.max(1, Math.ceil((DRONE.replace - this.lostFor) / 60));
+    const later = `a new one comes in ${minutes} min`;
+    if (this.state === 'falling') return 'The drone is out of charge: it is coming down';
+    if (this.state === 'carried') return 'Another driver is bringing your drone back';
+    if (this.state === 'away') return `Your drone is down in another region · ${later}`;
+    const d = this.distance(roof);
+    if (d > DRONE.reach || Math.abs(this.p.y - roof.y) > 6) return `Your drone is down ${say(d)} away: drive to it to pick it up · ${later}`;
+    if (Math.abs(speed) > DRONE.still) return 'Stop the vehicle to pick up the drone';
+    this.recover(0);
+    return null;
+  }
+
+  /** Back on the roof after being lost: picked up, brought back, or a new one. */
+  recover(battery: number): void {
+    this.dock();
+    this.battery = battery;
+    this.lostFor = 0;
+    this.region = null;
+    this.carrier = null;
+  }
+
+  /** Picked up by another driver, `by`, who brings it back. */
+  carriedBy(by: string): boolean {
+    if (this.state !== 'down') return false;
+    this.state = 'carried';
+    this.carrier = by;
+    return true;
+  }
+
+  /** Lying at `p` in `region` (kept from before a reload). */
+  lieAt(p: P3, yaw: number, region: string): void {
+    this.dock();
+    this.state = 'down';
+    Object.assign(this.p, p);
+    this.yaw = yaw;
+    this.region = region;
+  }
+
+  /**
+   * The driver is now in `region`: a drone lost elsewhere is away, one lost here lies where it
+   * fell. Carried and still falling it stays as it is.
+   */
+  enter(region: string): void {
+    if (this.state === 'down' && this.region !== region) this.state = 'away';
+    else if (this.state === 'away' && this.region === region) this.state = 'down';
   }
 
   /** Put away at once, wherever it is: a new vehicle, a jump to the start. */
@@ -225,11 +306,23 @@ export class Drone {
 
   step(dt: number, c: DroneControls, roof: P3, groundAt: (x: number, z: number) => number | null, solids: (x: number, z: number) => readonly Obstacle[] = () => []): void {
     if (this.state === 'docked') {
-      this.battery = Math.min(DRONE.battery, this.battery + (DRONE.battery / DRONE.charge) * dt);
+      this.charge(dt);
       Object.assign(this.p, roof);
       return;
     }
+    if (this.lost) this.lostFor += dt;
+    if (this.state === 'down') {
+      // Lying on the ground, which may only now be known.
+      const g = groundAt(this.p.x, this.p.z);
+      if (g !== null) this.p.y = g + 0.08;
+    }
+    if (this.state !== 'flying' && this.state !== 'home' && this.state !== 'falling') return;
     this.battery = Math.max(0, this.battery - dt);
+    // Flat in the air: it glides down where it is (landing on the roof it still makes it).
+    if (this.battery <= 0 && this.state !== 'falling' && !(this.state === 'home' && this.distance(roof) < 1)) {
+      this.state = 'falling';
+      this.lostFor = 0;
+    }
     // How the roof moves, kept to sensible speeds (a jump elsewhere docks it anyway).
     const cap = (x: number): number => Math.max(-40, Math.min(40, x));
     if (this.lastRoof && dt > 0) {
@@ -240,7 +333,10 @@ export class Drone {
     this.lastRoof = { ...roof };
     const ground = groundAt(this.p.x, this.p.z) ?? this.p.y - DRONE.floor;
     let want: P3;
-    if (this.state === 'flying') {
+    if (this.state === 'falling') {
+      // What way it was going dies away; it sinks, a little quicker than landing.
+      want = { x: 0, y: -DRONE.fall, z: 0 };
+    } else if (this.state === 'flying') {
       this.rising += dt;
       this.yaw = wrap(this.yaw + c.turn * DRONE.turn * dt);
       // Ahead and sideways together no faster than either alone.
@@ -259,7 +355,7 @@ export class Drone {
       // Left of the facing is (cos, −sin).
       want = { x: sin * f + cos * side, y: Math.max(-1, Math.min(1, climb)) * DRONE.climb, z: cos * f - sin * side };
     } else want = this.homeward(roof, ground, dt);
-    const k = DRONE.accel * dt;
+    const k = DRONE.accel * dt * (this.state === 'falling' ? 0.3 : 1);
     this.v.x = approach(this.v.x, want.x, k);
     this.v.y = approach(this.v.y, want.y, k);
     this.v.z = approach(this.v.z, want.z, k);
@@ -271,7 +367,8 @@ export class Drone {
     // Trees and buildings: flying into one it stops against it and slides along. One it was
     // already inside (launched under a crown) it leaves freely, and coming down onto the roof
     // nothing counts: the vehicle stands there, so there is room.
-    const landingSoon = this.state === 'home' && this.distance(roof) < 2.5;
+    // Falling, it drops through to the ground, where it can be found.
+    const landingSoon = (this.state === 'home' && this.distance(roof) < 2.5) || this.state === 'falling';
     for (const o of landingSoon ? [] : solids(this.p.x, this.p.z)) {
       const out = pushOut(this.p, o);
       if (!out || pushOut(was, o)) continue;
@@ -290,6 +387,15 @@ export class Drone {
     // Never into the ground, never out of sight above it.
     const below = groundAt(this.p.x, this.p.z) ?? ground;
     const landing = this.state === 'home' && this.distance(roof) < 1;
+    if (this.state === 'falling') {
+      if (this.p.y <= below + 0.08) {
+        this.p.y = below + 0.08;
+        Object.assign(this.v, { x: 0, y: 0, z: 0 });
+        this.state = 'down';
+        this.reason = null;
+      }
+      return;
+    }
     if (!landing && this.p.y < below + DRONE.floor) {
       this.p.y = below + DRONE.floor;
       this.v.y = Math.max(0, this.v.y);
@@ -301,7 +407,19 @@ export class Drone {
     if (this.state === 'flying') {
       if (this.distance(roof) > DRONE.range) this.goHome('range');
       else if (this.battery <= this.needed(roof)) this.goHome('battery');
-    } else if ((landing && Math.abs(this.p.y - roof.y) < 0.12) || this.battery <= 0) this.dock();
+    } else if (landing && Math.abs(this.p.y - roof.y) < 0.12) this.dock();
+  }
+
+  /** Charging on the roof for `dt` seconds (or time away from the game). */
+  charge(dt: number): void {
+    this.battery = Math.min(DRONE.battery, this.battery + (DRONE.battery / DRONE.charge) * dt);
+  }
+
+  /** After DRONE.replace of play with it lost, a new, flat one is on the roof. True when that happened. */
+  replaced(): boolean {
+    if (!this.lost || this.lostFor < DRONE.replace) return false;
+    this.recover(0);
+    return true;
   }
 
   /** The velocity flying home wants: up to a safe height, across, then down onto the roof. */

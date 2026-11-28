@@ -1,5 +1,5 @@
 /** Bumped whenever a message changes in a way older clients or servers cannot read. */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 export type * from './generated/client-message';
 export type * from './generated/server-message';

@@ -197,4 +197,71 @@ describe('scouting drone', () => {
     expect(d.key(roof, 0, 0)).toBeNull();
     expect(d.flown).toBe(true);
   });
+
+  it('with a flat battery it glides down and lies there, intact', () => {
+    const d = new Drone();
+    d.key(roof, 0, 0);
+    fly(d, 3, ahead);
+    d.battery = 0.5;
+    fly(d, 1, ahead);
+    expect(d.state).toBe('falling');
+    expect(d.out).toBe(true);
+    expect(d.lost).toBe(true);
+    fly(d, 30, ahead);
+    expect(d.state).toBe('down');
+    expect(d.out).toBe(false);
+    expect(d.p.y).toBeCloseTo(50.08, 2);
+    // Lying there it does not charge, and the roof driving off leaves it.
+    const at = { ...d.p };
+    d.step(1, none, { x: 0, y: 50, z: 0 }, flat);
+    expect(d.p).toEqual(at);
+    expect(d.battery).toBe(0);
+  });
+
+  it('is picked up within reach of a vehicle standing still, flat', () => {
+    const d = new Drone();
+    d.lieAt({ x: 400, y: 50.08, z: 200 }, 0, 'here');
+    expect(d.key(roof, 0, 0)).toMatch(/^Your drone is down 300 m away: drive to it to pick it up · a new one comes in 30 min$/);
+    const near = { x: 405, y: 52.5, z: 200 };
+    expect(d.key(near, 0, 3)).toMatch(/Stop/);
+    expect(d.key(near, 0, 0)).toBeNull();
+    expect(d.state).toBe('docked');
+    expect(d.battery).toBe(0);
+    expect(d.key(near, 0, 0)).toMatch(/charging: 0%/);
+  });
+
+  it('waits in its own region and is away elsewhere', () => {
+    const d = new Drone();
+    d.lieAt({ x: 1, y: 2, z: 3 }, 0, 'valadalen');
+    d.enter('are');
+    expect(d.state).toBe('away');
+    expect(d.key(roof, 0, 0)).toMatch(/another region/);
+    d.enter('valadalen');
+    expect(d.state).toBe('down');
+  });
+
+  it('another driver can bring it back, only while it lies there', () => {
+    const d = new Drone();
+    expect(d.carriedBy('b')).toBe(false);
+    d.lieAt({ x: 1, y: 2, z: 3 }, 0, 'here');
+    expect(d.carriedBy('b')).toBe(true);
+    expect(d.carriedBy('c')).toBe(false);
+    expect(d.carrier).toBe('b');
+    expect(d.key(roof, 0, 0)).toMatch(/bringing your drone back/);
+    d.recover(0);
+    expect(d.state).toBe('docked');
+    expect(d.carrier).toBeNull();
+  });
+
+  it('after half an hour of play lost, a new one comes, flat', () => {
+    const d = new Drone();
+    d.lieAt({ x: 1, y: 2, z: 3 }, 0, 'here');
+    d.enter('elsewhere');
+    for (let i = 0; i < 29; i++) d.step(60, none, roof, flat);
+    expect(d.replaced()).toBe(false);
+    d.step(61, none, roof, flat);
+    expect(d.replaced()).toBe(true);
+    expect(d.state).toBe('docked');
+    expect(d.battery).toBe(0);
+  });
 });

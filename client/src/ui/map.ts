@@ -89,6 +89,8 @@ export interface MapState {
   shared?: Destination | null;
   /** Other drivers' vehicles in this region. */
   others?: OtherMarker[];
+  /** Drones lying where they came down, ours and others', to be picked up. */
+  drones?: { x: number; z: number; name: string }[];
 }
 
 /** Another driver's vehicle on the map. */
@@ -98,6 +100,28 @@ export interface OtherMarker {
   heading: number;
   name: string;
   color: string;
+}
+
+/** A drone lying where it came down: a red dot with a little cross of rotor arms. */
+function droneMark(c: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  c.fillStyle = '#c2533f';
+  c.strokeStyle = '#fff';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(0, 0, 8, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.moveTo(-4, -4);
+  c.lineTo(4, 4);
+  c.moveTo(4, -4);
+  c.lineTo(-4, 4);
+  c.lineWidth = 1.6;
+  c.stroke();
+  c.restore();
 }
 
 /** A vehicle's arrow, pointing up, centred on the origin; `size` 1 is the map's own arrow. */
@@ -592,6 +616,13 @@ export class MapScreen {
         c.stroke();
         c.restore();
       }
+    }
+
+    // Downed drones within the window.
+    for (const d of state.drones ?? []) {
+      const [dx, dy] = at(d.x, d.z);
+      if (Math.hypot(dx - half, dy - half) > half - 8) continue;
+      droneMark(c, dx, dy, 0.8);
     }
 
     // The other drivers within the window, turned like the map, with their names.
@@ -1259,6 +1290,13 @@ export class MapScreen {
       c.fill();
       c.stroke();
       if (d.name !== 'Marked spot') label(d.name, dx, dy - 32, '600 13px Inter, system-ui, sans-serif');
+    }
+
+    // Downed drones, with whose they are.
+    for (const d of st.drones ?? []) {
+      const [dx, dy] = this.toScreen(d.x, d.z);
+      droneMark(c, dx, dy, 1);
+      label(d.name, dx, dy - 18, '600 13px Inter, system-ui, sans-serif');
     }
 
     // The other drivers, in their paint, with their names.

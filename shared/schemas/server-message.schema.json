@@ -53,6 +53,9 @@
     },
     {
       "$ref": "#/definitions/CampState"
+    },
+    {
+      "$ref": "#/definitions/DroneTaken"
     }
   ],
   "definitions": {
@@ -781,6 +784,26 @@
             "never_set",
             "never_rose"
           ]
+        }
+      }
+    },
+    "DroneTaken": {
+      "title": "DroneTaken",
+      "description": "Another driver picked up this driver's downed drone and is bringing it back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "by"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "takeDrone"
+        },
+        "by": {
+          "description": "The driver bringing it back.",
+          "type": "string"
         }
       }
     }
