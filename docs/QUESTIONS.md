@@ -78,6 +78,11 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   dash (desktop) a DRONE lamp says "DRONE 64%". Both are red below 10 %, yellow while charging
   (pulsing slowly on the roof, steady while out) and green when full. The dash's lamps now
   wrap to a second row rather than squeezing their words onto two lines.
+- **Then changed (2026-11-28, the user):** less time in the air: 2 minutes of flight, 5 to
+  charge from flat. It still launches from 10 % (12 s). At its full speed it now runs out
+  at about 800 m out and back, before the 1 km range, which goes with recon (#4) anyway. The
+  battery warning still comes 30 s before it must turn home, now a quarter of a flight:
+  **open:** shorter if it nags.
 - **Open:**
   - On a vehicle with many lamps (the tgb11's two diffs) DRONE takes a second row; fine, or shorter?
 

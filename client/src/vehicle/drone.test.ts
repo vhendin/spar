@@ -15,9 +15,9 @@ describe('scouting drone', () => {
     const d = new Drone();
     expect(d.key(roof, 0, 5)).toMatch(/Stop/);
     expect(d.out).toBe(false);
-    d.battery = 10;
-    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 3%, it flies from 10% · ready in 1 min');
-    d.battery = 29.5;
+    d.battery = 4;
+    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 3%, it flies from 10% · ready in 20 s');
+    d.battery = DRONE.launchAt - 0.5;
     expect(d.key(roof, 0, 0)).toBe('The drone is charging: 9%, it flies from 10% · ready in 2 s');
     d.battery = DRONE.battery;
     expect(d.key(roof, 0, 0.2)).toBeNull();
@@ -25,7 +25,7 @@ describe('scouting drone', () => {
   });
 
   it('shows its charge red below 10 %, yellow while charging, green when full', () => {
-    expect(chargeOf(29.9)).toEqual({ pct: 9, level: 'low' });
+    expect(chargeOf(DRONE.launchAt - 0.1)).toEqual({ pct: 9, level: 'low' });
     expect(chargeOf(DRONE.launchAt)).toEqual({ pct: 10, level: 'charging' });
     expect(chargeOf(DRONE.battery - 0.01)).toEqual({ pct: 99, level: 'charging' });
     expect(chargeOf(DRONE.battery)).toEqual({ pct: 100, level: 'full' });
@@ -79,6 +79,8 @@ describe('scouting drone', () => {
   it('turns back at the end of its range and lands on the roof', () => {
     const d = new Drone();
     d.key(roof, 0, 0);
+    // A full battery runs out before the range does: more charge, to reach it.
+    d.battery = 10 * DRONE.battery;
     fly(d, 90, ahead);
     expect(d.state).toBe('home');
     expect(d.reason).toBe('range');

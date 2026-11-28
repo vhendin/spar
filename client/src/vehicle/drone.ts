@@ -28,11 +28,11 @@ export const DRONE = {
   /** Metres from the vehicle, level, that it may fly. */
   range: 1000,
   /** Seconds of flight on a full battery. */
-  battery: 300,
+  battery: 120,
   /** Seconds to charge a flat battery again on the roof, driving or not: slower than it flies. */
-  charge: 900,
+  charge: 300,
   /** Seconds of battery needed to launch (10%): below it a flight risks a crash. */
-  launchAt: 30,
+  launchAt: 12,
   /** Fastest it flies, metres a second. */
   speed: 16,
   /** Climbing and sinking, metres a second. */

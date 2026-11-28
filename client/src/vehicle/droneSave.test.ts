@@ -5,13 +5,13 @@ import { droneSaved, restoreDrone } from './droneSave';
 describe('drone kept across a reload', () => {
   it('charges for the time away, on the roof', () => {
     const d = new Drone();
-    d.battery = 60;
+    d.battery = 0;
     const saved = droneSaved(d, 1000);
     const back = new Drone();
-    // Five minutes away: a third of the battery.
-    restoreDrone(back, saved, 1000 + 300_000, 'here');
+    // A third of the charging time away: a third of the battery.
+    restoreDrone(back, saved, 1000 + (DRONE.charge * 1000) / 3, 'here');
     expect(back.state).toBe('docked');
-    expect(back.battery).toBeCloseTo(60 + (300 * DRONE.battery) / DRONE.charge, 6);
+    expect(back.battery).toBeCloseTo(DRONE.battery / 3, 6);
     restoreDrone(back, saved, 1000 + 3_600_000, 'here');
     expect(back.battery).toBe(DRONE.battery);
   });
