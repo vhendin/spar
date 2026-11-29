@@ -33,6 +33,8 @@ export interface MenuActions {
   changed(key: keyof Settings): void;
   /** Builds the world again with the settings that need it, keeping the vehicle where it is. */
   restart(): void;
+  /** Forgets everything driven, seen and found, and loads the game again. */
+  startOver(): void;
   /**
    * The logbook for this area: its title, the arrivals there, how many places there are to
    * reach, and the share of it seen (null when the whole map is shown).
@@ -142,6 +144,8 @@ export class Menu {
 
   /** The gamepad action waiting for its new button, if any. */
   private binding: PadAction | null = null;
+  /** Start over asked for, waiting to be confirmed. */
+  private confirming = false;
 
   /** Waits for the next gamepad button for `action`; null stops waiting. */
   private rebind(action: PadAction | null): void {
@@ -172,6 +176,7 @@ export class Menu {
   }
 
   hide(): void {
+    this.confirming = false;
     if (this.binding) {
       this.binding = null;
       this.gamepad.listen(null);
@@ -195,6 +200,7 @@ export class Menu {
       this.binding = null;
       this.gamepad.listen(null);
     }
+    if (this.page !== 'settings') this.confirming = false;
     const box = this.box;
     box.replaceChildren();
     const { add, button } = builder(box);
@@ -370,6 +376,23 @@ export class Menu {
     const pending = NEEDS_RESTART.some((k) => s[k] !== this.built[k]);
     add('p', pending ? '* Takes effect when the world is rebuilt. The vehicle stays where it is, but knocked-down trees stand up again.' : '* Takes effect when the world is rebuilt.', box, 'hint');
     if (pending) button('Rebuild now', () => this.actions.restart(), add('div', '', box, 'row foot'), 'primary');
+
+    add('h2', 'Start over');
+    if (!this.confirming) {
+      add('p', 'Forget everything driven, seen and found: the logbook, the finds, the trails, the nights out, the highest points and the map filled in, in every area. Your name, paint, vehicle and settings are kept.', box, 'hint');
+      button('Start over…', () => {
+        this.confirming = true;
+        this.render();
+      }, add('div', '', box, 'row'), 'danger');
+      return;
+    }
+    add('p', 'Forget it all? It cannot be undone, and when you are logged in it goes from your other devices too. The game loads again.', box, 'hint warn');
+    const row = add('div', '', box, 'row');
+    button('Forget everything', () => this.actions.startOver(), row, 'danger');
+    button('Keep it', () => {
+      this.confirming = false;
+      this.render();
+    }, row);
   }
 }
 

@@ -56,6 +56,7 @@ import { trailMarks } from './features/trailMarks';
 import { Minimap } from './ui/minimap';
 import { AreaMaker, areasInfo, removeArea } from './ui/areaMaker';
 import { signIn } from './account';
+import { forgetIfAsked, startOver } from './forget';
 import { saveLastPosition, StartMenu, storedProfile } from './ui/startMenu';
 import { Garage } from './ui/garage';
 import { Chat } from './ui/chat';
@@ -230,7 +231,8 @@ async function start(): Promise<void> {
     trackTimestamp: params.get('gpu') !== '0',
   });
   // Falls back to WebGL 2 by itself when the browser has no WebGPU. A logged-in driver's
-  // kept values are in storage before anything below reads it.
+  // kept values are in storage before anything below reads it. Starting over is done first.
+  forgetIfAsked();
   const [, , account] = await Promise.all([renderer.init(), RAPIER.init(), signIn()]);
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   // Graphics settings from the menu (remembered on this computer); ?quality=low|medium|high
@@ -1648,6 +1650,7 @@ async function start(): Promise<void> {
         }
       },
       restart: rebuild,
+      startOver,
     },
     settings,
     built,

@@ -4,7 +4,7 @@
 // it; afterwards whatever changed in storage is sent back now and then, and when the page
 // is hidden. Players on the home network have no login and keep things in the browser only.
 
-import { ACCOUNT_KEYS, isAccountKey, mergeAccountValue } from '@spar/shared';
+import { ACCOUNT_KEYS, isAccountKey, isProgressKey, mergeAccountValue, SINCE_KEY } from '@spar/shared';
 
 /** Seconds between looks for changes to send. */
 const SYNC_EVERY = 5;
@@ -17,6 +17,7 @@ export interface Account {
 export interface KeyStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
   readonly length: number;
   key(index: number): string | null;
 }
@@ -32,14 +33,42 @@ function keysOf(store: KeyStore, also: Iterable<string> = []): string[] {
   return [...keys];
 }
 
+/** Kept in the browser only, and forgotten with the progress: the drone's charge and where it lies. */
+const BROWSER_PROGRESS = ['spar.drone'];
+
+/** Everything driven, seen and found removed from `store` (see PROGRESS_KEYS). */
+export function dropProgress(store: KeyStore): void {
+  const keys: string[] = [...BROWSER_PROGRESS];
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (key !== null && isProgressKey(key)) keys.push(key);
+  }
+  for (const key of keys) store.removeItem(key);
+}
+
+/** A time of starting over as a number, 0 for none. */
+function since(value: string | null | undefined): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /**
  * The account's values put in storage. Kept values win; the logbooks and what has been seen
  * are merged; values this browser has but the account does not (the first login) are to be
- * sent. Returns those, and what the server has had from this browser so far (the kept
- * values), to compare with later.
+ * sent. Whichever side started over later wins over the other's progress: this browser's
+ * is forgotten, or the account's, which is then removed there too (null). Returns what to
+ * send, and what the server has had from this browser so far (the kept values), to compare
+ * with later.
  */
-export function reconcile(store: KeyStore, kept: Record<string, string>): { send: Record<string, string>; sent: Record<string, string> } {
-  const send: Record<string, string> = {};
+export function reconcile(store: KeyStore, account: Record<string, string>): { send: Record<string, string | null>; sent: Record<string, string> } {
+  const send: Record<string, string | null> = {};
+  const kept: Record<string, string> = {};
+  const startedOver = since(store.getItem(SINCE_KEY)) - since(account[SINCE_KEY]);
+  if (startedOver < 0) dropProgress(store);
+  for (const [key, value] of Object.entries(account)) {
+    if (startedOver > 0 && isProgressKey(key)) send[key] = null;
+    else kept[key] = value;
+  }
   const sent: Record<string, string> = { ...kept };
   for (const key of keysOf(store, Object.keys(kept))) {
     const local = store.getItem(key);
@@ -58,7 +87,7 @@ export function reconcile(store: KeyStore, kept: Record<string, string>): { send
 }
 
 /** What changed in storage since last sent: a value per key, null when removed. */
-export function changes(store: KeyStore, sent: Record<string, string>): Record<string, string | null> {
+export function changes(store: KeyStore, sent: Record<string, string | null>): Record<string, string | null> {
   const changed: Record<string, string | null> = {};
   for (const key of keysOf(store, Object.keys(sent))) {
     const local = store.getItem(key);

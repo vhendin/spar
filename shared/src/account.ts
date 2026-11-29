@@ -24,6 +24,7 @@ export const ACCOUNT_KEYS = [
   'spar.highest',
   'spar.nights',
   'spar.trails',
+  'spar.since',
 ] as const;
 
 export type AccountKey = (typeof ACCOUNT_KEYS)[number];
@@ -42,6 +43,23 @@ export function isAccountKey(key: string): boolean {
 }
 
 /**
+ * What starting over forgets, besides what has been seen of each region: the logbook, the
+ * finds, the highest points, the nights out, the trails driven and where the vehicle was left.
+ * The name, paint, vehicle, region, start point and settings are kept.
+ */
+export const PROGRESS_KEYS = ['spar.logbook', 'spar.finds', 'spar.highest', 'spar.nights', 'spar.trails', 'spar.last'] as const;
+
+/**
+ * When the driver last started over (ms since 1970): a browser that has progress from before
+ * that forgets it on loading, rather than merging it back.
+ */
+export const SINCE_KEY = 'spar.since';
+
+export function isProgressKey(key: string): boolean {
+  return (PROGRESS_KEYS as readonly string[]).includes(key) || SEEN_KEY.test(key);
+}
+
+/**
  * Two values of a key that is merged rather than replaced (the logbook, what has been seen),
  * as one; null for any other key, where the newer value simply wins.
  */
@@ -52,7 +70,17 @@ export function mergeAccountValue(key: string, kept: string | null | undefined, 
   if (key === NIGHTS_KEY) return mergeNights(kept, incoming);
   if (key === TRAILS_KEY) return mergeTrails(kept, incoming);
   if (SEEN_KEY.test(key)) return mergeSeen(kept, incoming);
+  if (key === SINCE_KEY) return mergeSince(kept, incoming);
   return null;
+}
+
+/** The later of two times of starting over. */
+export function mergeSince(a: string | null | undefined, b: string | null | undefined): string {
+  const time = (t: string | null | undefined): number => {
+    const n = Number(t ?? 0);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  };
+  return String(Math.max(time(a), time(b)));
 }
 
 interface Entry {

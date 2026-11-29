@@ -278,6 +278,10 @@ body.touch #dash .lamps span.drone { display: none !important; }
   background: var(--mustard); border-color: var(--mustard); color: var(--spruce); font-weight: 600;
 }
 #menu button.primary:hover, #start button.primary:hover, #areas button.primary:hover { background: #d4b25e; border-color: #d4b25e; }
+/* Starting over (menu.ts, Settings): falu red, for what cannot be undone. */
+#menu button.danger { background: var(--falu); border-color: var(--falu); color: var(--birch); font-weight: 600; }
+#menu button.danger:hover { background: #a24636; border-color: #a24636; }
+#menu .hint.warn { color: var(--falu); }
 #menu button.link, #start button.link, #map button.link {
   padding: 0; background: none; border: none; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px;
 }

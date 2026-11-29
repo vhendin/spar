@@ -5,6 +5,36 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
+### Start over (this commit)
+
+- **Asked for (2026-11-29):** a red button in the settings, with a confirmation, that resets
+  all progress: trails, finds, the map filled in and so on.
+- **Done:**
+  - At the foot of Settings (also from the start screen): "Start over…", in falu red. It
+    asks again in place ("Forget everything" / "Keep it") rather than in a browser dialog.
+  - Forgotten, in every area:
+    - the logbook;
+    - finds and highest points;
+    - nights out;
+    - trails driven;
+    - the map filled in;
+    - where the vehicle was left (it starts at the start point);
+    - the drone's charge and where it lies;
+    - this tab's trip and destination.
+  - Kept: the name, paint, vehicle, area, chosen start point, settings, minimap and gamepad.
+  - The game loads again and forgets before anything reads storage, so nothing still running
+    writes it back.
+  - Logged in, the account forgets it too. The time of starting over is kept with the
+    account (`spar.since`), so another browser loading later drops its own copy instead of
+    merging it back.
+- **Open:**
+  - Is the right set kept? The start point and the vehicle stay. Should they go too?
+  - A tab already open on another device when you start over still holds the old progress.
+    It can send back what it adds after that, and with it the whole of a merged value such
+    as the logbook. Is that rare enough to leave, or should the server turn away progress
+    from before the starting over?
+  - Is the confirmation enough, or should it ask for a word to be typed?
+
 ### Drone recon (#4, this commit; step 3 of 3)
 
 - **Asked and decided:** below, under "Drone running out and recon".

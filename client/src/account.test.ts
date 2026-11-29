@@ -10,6 +10,9 @@ class Store {
   setItem(key: string, value: string): void {
     this.data[key] = value;
   }
+  removeItem(key: string): void {
+    delete this.data[key];
+  }
   get length(): number {
     return Object.keys(this.data).length;
   }
@@ -53,5 +56,26 @@ describe('account', () => {
     expect(Object.keys(send).sort()).toEqual(['spar.seen.are', 'spar.seen.valadalen']);
     store.setItem('spar.seen.jarvso', encodeSeen(here, 256));
     expect(Object.keys(changes(store, { ...sent, ...send }))).toEqual(['spar.seen.jarvso']);
+  });
+
+  it('having started over here, forgets the progress the account keeps', () => {
+    const store = new Store({ 'spar.name': 'Anna', 'spar.since': '2000' });
+    const kept = { 'spar.name': 'Anna', 'spar.since': '1000', 'spar.logbook': JSON.stringify([entry(1)]), 'spar.seen.are': 'x', 'spar.color': '#aa3322' };
+    const { send, sent } = reconcile(store, kept);
+    expect(send).toEqual({ 'spar.since': '2000', 'spar.logbook': null, 'spar.seen.are': null });
+    expect(store.data['spar.logbook']).toBeUndefined();
+    expect(store.data['spar.color']).toBe('#aa3322');
+    expect(sent['spar.logbook']).toBeUndefined();
+  });
+
+  it('started over elsewhere, forgets the progress this browser has', () => {
+    const store = new Store({ 'spar.logbook': JSON.stringify([entry(2)]), 'spar.seen.are': 'x', 'spar.drone': '{}', 'spar.settings': '{}' });
+    const kept = { 'spar.since': '1000', 'spar.logbook': JSON.stringify([entry(3)]) };
+    const { send } = reconcile(store, kept);
+    expect(JSON.parse(store.data['spar.logbook']!)).toEqual([entry(3)]);
+    expect(store.data['spar.seen.are']).toBeUndefined();
+    expect(store.data['spar.drone']).toBeUndefined();
+    expect(store.data['spar.since']).toBe('1000');
+    expect(send).toEqual({ 'spar.settings': '{}' });
   });
 });
