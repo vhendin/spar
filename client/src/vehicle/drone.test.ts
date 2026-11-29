@@ -16,9 +16,9 @@ describe('scouting drone', () => {
     expect(d.key(roof, 0, 5)).toMatch(/Stop/);
     expect(d.out).toBe(false);
     d.battery = 10;
-    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 3%, it flies from 10% · ready in 20 s');
+    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 3%, it flies from 10% · ready in 1 min');
     d.battery = DRONE.launchAt - 0.5;
-    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 9%, it flies from 10% · ready in 1 s');
+    expect(d.key(roof, 0, 0)).toBe('The drone is charging: 9%, it flies from 10% · ready in 2 s');
     d.battery = DRONE.battery;
     expect(d.key(roof, 0, 0.2)).toBeNull();
     expect(d.state).toBe('flying');

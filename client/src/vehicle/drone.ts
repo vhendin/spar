@@ -25,11 +25,14 @@ export interface DroneControls {
   climb: number;
 }
 
+/** Seconds of flight on a full battery. */
+const FLIGHT = 300;
+
 export const DRONE = {
   /** Seconds of flight on a full battery. */
-  battery: 300,
-  /** Seconds to charge a flat battery again on the roof, driving or not: slower than it flies. */
-  charge: 300,
+  battery: FLIGHT,
+  /** Seconds to charge a flat battery again on the roof, driving or not: three times its flight. */
+  charge: 3 * FLIGHT,
   /** Seconds of battery needed to launch (10%): below it a flight risks a crash. */
   launchAt: 30,
   /** Fastest it flies, metres a second. */

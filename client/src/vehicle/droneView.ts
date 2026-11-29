@@ -3,10 +3,16 @@
 // for the others'.
 
 import * as THREE from 'three/webgpu';
+import { float, uv, vec3 } from 'three/tsl';
 
 /** Seconds between blinks, and how long each lasts. */
 const BLINK_EVERY = 1.1;
 const BLINK_FOR = 0.12;
+/** Lying where it came down: a flash this long, every this often. */
+const DOWN_EVERY = 3.3;
+const DOWN_FOR = 0.3;
+/** The red glow round its light lying down, a share of the view's height whatever the distance. */
+const GLOW_SIZE = 0.035;
 /** Radians of lean per metre a second, and the most. */
 const LEAN = 0.035;
 const MOST_LEAN = 0.45;
@@ -17,6 +23,8 @@ export class DroneView {
   private readonly rotors: THREE.Mesh[] = [];
   private readonly light: THREE.Mesh;
   private readonly lightMaterial: THREE.MeshBasicMaterial;
+  /** Lying down, its flash is seen from afar: a glow the same size on screen near or far. */
+  private readonly glow: THREE.Sprite;
   private clock = Math.random() * BLINK_EVERY;
   private readonly lean = new THREE.Vector2();
 
@@ -49,6 +57,16 @@ export class DroneView {
     // A little larger than life, so it is seen from a distance.
     this.body.scale.setScalar(1.5);
     this.group.add(this.body);
+    const glow = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: false });
+    const fall = float(1).sub(uv().sub(0.5).length().mul(2)).max(0);
+    glow.colorNode = vec3(1, 0.16, 0.1);
+    glow.opacityNode = fall.mul(fall);
+    this.glow = new THREE.Sprite(glow);
+    this.glow.scale.setScalar(GLOW_SIZE);
+    this.glow.position.set(0, 0.12, 0);
+    this.glow.renderOrder = 1;
+    this.glow.visible = false;
+    this.group.add(this.glow);
   }
 
   /**
@@ -67,15 +85,17 @@ export class DroneView {
     this.lean.y += (want(side) - this.lean.y) * k;
     this.body.rotation.set(this.lean.x, 0, -this.lean.y);
     for (const r of this.rotors) r.visible = spinning;
-    const every = down ? BLINK_EVERY * 3 : BLINK_EVERY;
+    const every = down ? DOWN_EVERY : BLINK_EVERY;
     this.clock = (this.clock + dt) % every;
-    this.light.visible = (!spinning && !down) || this.clock < BLINK_FOR * (down ? 2 : 1);
+    const flash = this.clock < (down ? DOWN_FOR : BLINK_FOR);
+    this.light.visible = (!spinning && !down) || flash;
+    this.glow.visible = down && flash;
     this.lightMaterial.color.setHex(spinning || down ? 0xff3a2a : 0x5a1410);
   }
 
   dispose(): void {
     this.group.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
         o.geometry.dispose();
         (o.material as THREE.Material).dispose();
       }

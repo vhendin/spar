@@ -27,14 +27,16 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   - The reach: out at 16 m/s, a lap of about 16 s, home at 10 m/s, up and down, with the 15 s
     reserve, for a vehicle standing still. About 1.6 km on a full battery, 660 m at half (480 m and 110 m with the 2 minutes it had at first).
 - **Not tried in the browser:** only in the tests (the dev server is yours to run).
-- **Open:**
-  - Then changed (2026-11-28, the user): 5 minutes of flight again (was 2), for more reach;
-    charging stays 5 minutes from flat, as fast as it flies now. Launching takes 10 % (30 s).
-    Open: is charging now too quick, and does a drone that flies 5 minutes still get left
-    behind often enough?
-  - The picture in the corner draws the ground near the drone at the detail set round the
-    vehicle; far out it may look coarse and without trees.
-  - Taking over by click: does it get in the way of anything on the right side of the screen?
+- **Then changed (2026-11-28, the user):** 5 minutes of flight again (was 2), for more reach.
+  Launching takes 10 % (30 s).
+- **Then asked and decided (2026-11-29, the user):**
+  - Charging takes three times the longest flight, whatever that is set to: now 15 minutes
+    from flat. **Done** (`charge: 3 * FLIGHT`).
+  - The corner picture far out, at the detail round the vehicle (coarse, maybe without
+    trees): fine as it is.
+  - Taking over by a click on the picture stays.
+- **Open:** does a drone that flies 5 minutes still get left behind often enough? The user
+  tries it before deciding (the alternative: home at 8 m/s, 29 km/h).
 
 ### Drone running out (#5, a495e8d; step 2 of 3)
 
@@ -60,81 +62,13 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 - **Tried:** in the proving ground, a drone left lying 10 m away (picked up, the save kept),
   and two browsers: one picking up the other's drone and bringing it back. Not tried in the
   browser: the drone running out in flight (in the tests only).
+- **Then asked and decided (2026-11-29, the user):** lying in the grass it was hard to see
+  beyond 20 m: a brighter blink rather than a light beam. **Done:** each flash (0.3 s every
+  3.3 s) has a red glow round it that keeps its size on screen however far away, hidden by
+  hills and trees in front, seen from afar in the dark. **Open:** its size and colour, once
+  tried.
 - **Open:**
-  - Lying in the grass it is hard to see beyond 20 m; the compass and the map find it. A taller
-    mark when near (a red light beam, like the checkpoints)?
   - Protocol 12: the Docker image of the game server must be rebuilt (`docker compose up -d --build`) before it takes these clients.
-
-### Drone running out and recon (#5 and #4 built above)
-
-- **Asked:** a drone that runs out of charge comes down and has to be recovered, by its owner
-  or another player (#5); sent from the map to scout while you drive, as far as its charge
-  allows, warning when it cannot make it back (#4). (2026-11-28)
-- **Decided (2026-11-28):**
-  - The charge is kept across reloads, and gains what it would have charged in the time away.
-  - Flown by hand it still turns home by itself in time. It runs out only when the way home
-    grows longer than planned: the vehicle drives away, or on a recon.
-  - Running out, it glides down where it is and lies intact with its light blinking slowly.
-    Picked up, it charges from 0 %.
-  - Picking up: drive within about 10 m, stopped, and press the drone key ("Pick up the
-    drone"). Its spot shows on the map and the compass until then.
-  - Another player can pick it up: it rides on their roof (they cannot fly it) and hops back to
-    the owner's within about 30 m ("Driver 9 brought back your drone").
-  - Never recovered (a region change, the carrier leaving): after 30 minutes of play without
-    it, a new, flat one arrives on the roof and the old one goes.
-  - Recon: pick a spot on the map and send it, while driving too. It circles the spot once,
-    filling in the map, then flies home to wherever the vehicle is.
-  - While it is out, a small live view from its camera shows in a corner; a tap or key takes
-    over (stopped only).
-  - Range: the charge alone, for recon and flying by hand (the 1 km limit goes). The map shows
-    a ring of how far it can go; a spot beyond it cannot be picked.
-  - Short of charge on the way home: a line and a chime ("The drone can't make it back: drive
-    towards it", with its distance), the recon cut short, and it keeps coming. Met in time it
-    lands; if not, it glides down.
-- **Order:** #5 next, then #4; stopping after each. Both built.
-
-### Drone charging (#3, this commit; step 1 of 3 for the drone's recon, #4)
-
-- **Asked:** recharging after a flight, slower than flying; it launches from 10 %, full or
-  not (2026-11-28, issue #3). Steps agreed: #3, then running out of charge and crashing (#5),
-  then sending it out to a spot on the map (#4).
-- **Found:** most of it was there: 5 minutes of flight, launches from 10 %, charges on the
-  roof while driving. Only charging was quicker than flying (90 s from flat).
-- **Decided (2026-11-28):** a flat battery takes 15 minutes to charge, three times its flight.
-- **Done:** charging takes 15 minutes from flat (half used, 7½). Refused below 10 %, it says
-  how long until it flies: "The drone is charging: 6%, it flies from 10% · ready in 1 min".
-- **Then asked (2026-11-28):** the drone stays hidden on the roof (rather than a charge light on
-  it); the charge shows on the drone button, and on desktop as a status lamp.
-- **Then done:** on a touch screen a ring round the drone button fills with the charge; on the
-  dash (desktop) a DRONE lamp says "DRONE 64%". Both are red below 10 %, yellow while charging
-  (pulsing slowly on the roof, steady while out) and green when full. The dash's lamps now
-  wrap to a second row rather than squeezing their words onto two lines.
-- **Then changed (2026-11-28, the user):** less time in the air: 2 minutes of flight, 5 to
-  charge from flat. It still launches from 10 % (12 s). At its full speed it now runs out
-  at about 800 m out and back, before the 1 km range, which goes with recon (#4) anyway. The
-  battery warning still comes 30 s before it must turn home, now a quarter of a flight:
-  **open:** shorter if it nags.
-- **Then asked (2026-11-28, the user):** it was impossible to escape: driving off at 15 %, it
-  caught up "like it's nothing". Outrunning it by mistake should be possible, as a mechanic
-  for recon (#4).
-- **Found:** coming home it flew its own 15 m/s *plus* the vehicle's speed (up to 40 m/s), so
-  it always kept up.
-- **Done:** far off it flies straight at the vehicle at its own 54 km/h; it only takes up the
-  vehicle's speed within 60 m (fully by 20 m), to land on a moving roof, and never goes
-  faster than 65 km/h over the ground. Driving away faster than 54 km/h leaves it behind,
-  and on a low battery it comes down. **Open:** the speeds, once tried; the battery's "time
-  to come home" still assumes a vehicle standing still, so driving off it runs out without
-  having turned home earlier (on purpose, for now).
-- **Then tried (2026-11-28, the user):** at almost 100 km/h it still "kind of caught up".
-  Simulated, it did fall behind, but only 13 m a second: after 10 s it is 130 m back and in
-  sight, and on a winding road it flies straight across the bends. **Decided:** it flies home
-  at 36 km/h (10 m/s), so brisk driving on a track leaves it behind. Flown out at full speed
-  it now has to turn back at about 650 m.
-- **Then asked (2026-11-28, the user):** the battery left as a percentage, not time, so the
-  driver has to work out how far it gets. **Done:** "battery 64%" in the drone's readout,
-  flying and (new) flying home, instead of "battery 1:17".
-- **Open:**
-  - On a vehicle with many lamps (the tgb11's two diffs) DRONE takes a second row; fine, or shorter?
 
 ### Ground anchor (56075a4, 87de128)
 
@@ -1143,3 +1077,76 @@ same as the Terrängkombi.
   arrival in your own logbook.
 - Animals are on hold.
 - Mountain areas are the focus; cities and flat test areas were dropped.
+
+### Drone running out and recon (#5 and #4, built: see under Open)
+
+- **Asked:** a drone that runs out of charge comes down and has to be recovered, by its owner
+  or another player (#5); sent from the map to scout while you drive, as far as its charge
+  allows, warning when it cannot make it back (#4). (2026-11-28)
+- **Decided (2026-11-28):**
+  - The charge is kept across reloads, and gains what it would have charged in the time away.
+  - Flown by hand it still turns home by itself in time. It runs out only when the way home
+    grows longer than planned: the vehicle drives away, or on a recon.
+  - Running out, it glides down where it is and lies intact with its light blinking slowly.
+    Picked up, it charges from 0 %.
+  - Picking up: drive within about 10 m, stopped, and press the drone key ("Pick up the
+    drone"). Its spot shows on the map and the compass until then.
+  - Another player can pick it up: it rides on their roof (they cannot fly it) and hops back to
+    the owner's within about 30 m ("Driver 9 brought back your drone").
+  - Never recovered (a region change, the carrier leaving): after 30 minutes of play without
+    it, a new, flat one arrives on the roof and the old one goes.
+  - Recon: pick a spot on the map and send it, while driving too. It circles the spot once,
+    filling in the map, then flies home to wherever the vehicle is.
+  - While it is out, a small live view from its camera shows in a corner; a tap or key takes
+    over (stopped only).
+  - Range: the charge alone, for recon and flying by hand (the 1 km limit goes). The map shows
+    a ring of how far it can go; a spot beyond it cannot be picked.
+  - Short of charge on the way home: a line and a chime ("The drone can't make it back: drive
+    towards it", with its distance), the recon cut short, and it keeps coming. Met in time it
+    lands; if not, it glides down.
+- **Order:** #5 next, then #4; stopping after each. Both built.
+
+### Drone charging (#3, this commit; step 1 of 3 for the drone's recon, #4)
+
+- **Asked:** recharging after a flight, slower than flying; it launches from 10 %, full or
+  not (2026-11-28, issue #3). Steps agreed: #3, then running out of charge and crashing (#5),
+  then sending it out to a spot on the map (#4).
+- **Found:** most of it was there: 5 minutes of flight, launches from 10 %, charges on the
+  roof while driving. Only charging was quicker than flying (90 s from flat).
+- **Decided (2026-11-28):** a flat battery takes 15 minutes to charge, three times its flight.
+- **Done:** charging takes 15 minutes from flat (half used, 7½). Refused below 10 %, it says
+  how long until it flies: "The drone is charging: 6%, it flies from 10% · ready in 1 min".
+- **Then asked (2026-11-28):** the drone stays hidden on the roof (rather than a charge light on
+  it); the charge shows on the drone button, and on desktop as a status lamp.
+- **Then done:** on a touch screen a ring round the drone button fills with the charge; on the
+  dash (desktop) a DRONE lamp says "DRONE 64%". Both are red below 10 %, yellow while charging
+  (pulsing slowly on the roof, steady while out) and green when full. The dash's lamps now
+  wrap to a second row rather than squeezing their words onto two lines.
+- **Then changed (2026-11-28, the user):** less time in the air: 2 minutes of flight, 5 to
+  charge from flat. It still launches from 10 % (12 s). At its full speed it now runs out
+  at about 800 m out and back, before the 1 km range, which goes with recon (#4) anyway. The
+  battery warning still comes 30 s before it must turn home, now a quarter of a flight:
+  **open:** shorter if it nags.
+- **Then asked (2026-11-28, the user):** it was impossible to escape: driving off at 15 %, it
+  caught up "like it's nothing". Outrunning it by mistake should be possible, as a mechanic
+  for recon (#4).
+- **Found:** coming home it flew its own 15 m/s *plus* the vehicle's speed (up to 40 m/s), so
+  it always kept up.
+- **Done:** far off it flies straight at the vehicle at its own 54 km/h; it only takes up the
+  vehicle's speed within 60 m (fully by 20 m), to land on a moving roof, and never goes
+  faster than 65 km/h over the ground. Driving away faster than 54 km/h leaves it behind,
+  and on a low battery it comes down. **Open:** the speeds, once tried; the battery's "time
+  to come home" still assumes a vehicle standing still, so driving off it runs out without
+  having turned home earlier (on purpose, for now).
+- **Then tried (2026-11-28, the user):** at almost 100 km/h it still "kind of caught up".
+  Simulated, it did fall behind, but only 13 m a second: after 10 s it is 130 m back and in
+  sight, and on a winding road it flies straight across the bends. **Decided:** it flies home
+  at 36 km/h (10 m/s), so brisk driving on a track leaves it behind. Flown out at full speed
+  it now has to turn back at about 650 m.
+- **Then asked (2026-11-28, the user):** the battery left as a percentage, not time, so the
+  driver has to work out how far it gets. **Done:** "battery 64%" in the drone's readout,
+  flying and (new) flying home, instead of "battery 1:17".
+- **Then decided (2026-11-29, the user):**
+  - The DRONE lamp taking a second row on a vehicle with many lamps (the tgb11) is fine.
+  - The battery warning stays 30 s before it must turn home (now a tenth of a flight).
+  - Charging became three times the flight (see "Drone recon" under Open): 15 minutes again.
