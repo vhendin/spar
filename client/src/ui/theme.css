@@ -250,29 +250,29 @@ body.touch #dash .lamps span.drone { display: none !important; }
 #minimap.big { width: min(620px, 80vh, 80vw); height: min(620px, 80vh, 80vw); }
 
 /* Paper: the shared look of every menu and panel. */
-#menu .box, #start .box, #areas .box, #map .side, #world, #credits > div {
+#menu .box, #start .box, #areas .box, #map .side, #world, #forest, #credits > div {
   box-sizing: border-box; color: var(--ink); background: var(--paper);
   border: 1px solid rgba(47, 59, 51, 0.12); border-radius: 10px;
   box-shadow: 0 18px 50px rgba(28, 34, 48, 0.35);
   font: 14px/1.45 var(--sans);
 }
 #menu h1, #start h1, #credits h1 { margin: 0; font: 64px/0.95 var(--serif); letter-spacing: -0.01em; color: var(--spruce); }
-#menu h2, #areas h2, #map h2, #world h2 { margin: 0 0 8px; font: 30px/1.1 var(--serif); font-weight: 400; color: var(--spruce); }
-#menu .label, #start .label, #areas .label, #map .label, #world .label, #credits h2 {
+#menu h2, #areas h2, #map h2, #world h2, #forest h2 { margin: 0 0 8px; font: 30px/1.1 var(--serif); font-weight: 400; color: var(--spruce); }
+#menu .label, #start .label, #areas .label, #map .label, #world .label, #forest .label, #credits h2 {
   font: 500 11px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft);
 }
 #menu .sub, #start .sub { color: var(--ink-soft); }
-#menu p.hint, #start p.hint, #areas .hint, #areas .note, #map p.hint, #world p.hint, #credits p.hint { color: var(--ink-soft); }
+#menu p.hint, #start p.hint, #areas .hint, #areas .note, #map p.hint, #world p.hint, #forest p.hint, #credits p.hint { color: var(--ink-soft); }
 #menu .note { margin-left: 6px; color: var(--ink-soft); font-size: 12px; }
 
 /* Buttons on paper: quiet outlines, moss on hover, mustard when chosen or the main way on. */
-#menu button, #start button:not(.card), #areas button, #map button, #world button {
+#menu button, #start button:not(.card), #areas button, #map button, #world button, #forest button {
   padding: 6px 12px; font: 500 13px/1.3 var(--sans); color: var(--ink); cursor: pointer;
   background: transparent; border: 1px solid rgba(47, 59, 51, 0.28); border-radius: var(--radius);
   transition: background 0.12s, border-color 0.12s;
 }
-#menu button:hover, #start button:not(.card):hover, #areas button:hover, #map button:hover, #world button:hover { background: var(--wash-hover); border-color: var(--moss); }
-#menu button.on, #start button.on:not(.card), #areas button.on, #map button.on, #world button.on { background: var(--spruce); border-color: var(--spruce); color: var(--birch); }
+#menu button:hover, #start button:not(.card):hover, #areas button:hover, #map button:hover, #world button:hover, #forest button:hover { background: var(--wash-hover); border-color: var(--moss); }
+#menu button.on, #start button.on:not(.card), #areas button.on, #map button.on, #world button.on, #forest button.on { background: var(--spruce); border-color: var(--spruce); color: var(--birch); }
 #world button.on.dim { background: rgba(47, 59, 51, 0.35); border-color: transparent; color: var(--birch); }
 #menu button.primary, #start button.primary, #areas button.primary {
   background: var(--mustard); border-color: var(--mustard); color: var(--spruce); font-weight: 600;
@@ -288,12 +288,12 @@ body.touch #dash .lamps span.drone { display: none !important; }
 #menu button.link:hover, #start button.link:hover, #map button.link:hover { background: none; color: var(--ink); }
 #areas button:disabled { opacity: 0.45; cursor: default; }
 /* The × in a panel's top right corner (ui/dom.ts), staying in view while the panel scrolls. */
-:is(#menu, #start, #areas, #map, #world, #garage, #credits) button.close {
+:is(#menu, #start, #areas, #map, #world, #forest, #garage, #credits) button.close {
   float: right; position: sticky; top: 0; z-index: 1; width: 34px; height: 34px; margin: -10px -14px 0 8px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   color: var(--ink-soft); background: var(--paper); border: 1px solid transparent; border-radius: 50%; cursor: pointer;
 }
-:is(#menu, #start, #areas, #map, #world, #garage, #credits) button.close:hover { color: var(--ink); background: var(--wash-hover); border-color: transparent; }
+:is(#menu, #start, #areas, #map, #world, #forest, #garage, #credits) button.close:hover { color: var(--ink); background: var(--wash-hover); border-color: transparent; }
 /* The ← in the top left corner, back to the page before; the title follows beside it. */
 :is(#menu, #garage) button.go-back {
   float: left; position: sticky; top: 0; z-index: 1; width: 34px; height: 34px; margin: -4px 10px 0 -12px; padding: 0;
@@ -305,7 +305,7 @@ body.touch #dash .lamps span.drone { display: none !important; }
   box-sizing: border-box; padding: 7px 10px; font: inherit; color: var(--ink);
   background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(47, 59, 51, 0.24); border-radius: var(--radius);
 }
-#menu input[type=range], #world input[type=range] { padding: 0; background: none; border: none; accent-color: var(--moss); }
+#menu input[type=range], #world input[type=range], #forest input[type=range] { padding: 0; background: none; border: none; accent-color: var(--moss); }
 #menu input:focus, #start input.name:focus, #areas input.name:focus, #map input.start-name:focus { outline: 2px solid var(--mustard); outline-offset: 0; }
 
 /* Menu (Esc) */
@@ -355,6 +355,17 @@ body.touch #dash .lamps span.drone { display: none !important; }
 #world .value { width: 4em; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 #world button { padding: 4px 9px; font-size: 12px; }
 #world p.hint { margin: 10px 0 6px; font-size: 12px; }
+#forest { position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); right: calc(10px + var(--safe-r)); display: none; width: 360px; max-height: calc(100dvh - 20px); overflow-y: auto; box-sizing: border-box; z-index: 20; padding: 16px 20px 10px; font-size: 13px; }
+#forest h2 { font-size: 26px; margin-bottom: 4px; }
+#forest .label { margin: 12px 0 2px; }
+#forest .row { display: flex; gap: 8px; align-items: center; }
+#forest .name { width: 9.5em; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#forest input[type=range] { flex: 1; min-width: 0; }
+#forest .value { width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+#forest .value.changed { color: var(--ink); font-weight: 600; }
+#forest .buttons { margin-top: 12px; gap: 4px; }
+#forest button { padding: 4px 9px; font-size: 12px; }
+#forest p.hint { margin: 10px 0 6px; font-size: 12px; }
 
 /* Start screen */
 #start {

@@ -9,6 +9,7 @@ import { poiFeatures } from './features/poi';
 import { FlyCamera } from './flyCamera';
 import { Connection, type ConnectionState } from './net';
 import { WorldPanel } from './worldPanel';
+import { ForestPanel } from './forestPanel';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { SeeThrough } from './seeThrough';
 import { Environment, GALE } from './sky/environment';
@@ -17,6 +18,8 @@ import { loadHorizon } from './terrain/horizon';
 import { loadRegionIndex, loadRegionList, RegionMissingError, regionUrl } from './terrain/region';
 import { Terrain } from './terrain/terrain';
 import { Vegetation } from './vegetation/vegetation';
+import { RULES, SPECIES } from './vegetation/defs';
+import { isTuned, loadTweaks, tuneRules } from './vegetation/tweaks';
 import { ChaseCamera } from './vehicle/chaseCamera';
 import { driverEye } from './vehicle/body';
 import { Felling } from './vehicle/felling';
@@ -103,6 +106,7 @@ const hud = document.querySelector<HTMLDivElement>('#hud')!;
 const fatal = document.querySelector<HTMLDivElement>('#fatal')!;
 const credits = document.querySelector<HTMLDivElement>('#credits')!;
 const worldRoot = document.querySelector<HTMLDivElement>('#world')!;
+const forestRoot = document.querySelector<HTMLDivElement>('#forest')!;
 const menuRoot = document.querySelector<HTMLDivElement>('#menu')!;
 const status = document.querySelector<HTMLDivElement>('#status')!;
 const hint = document.querySelector<HTMLDivElement>('#hint')!;
@@ -1040,8 +1044,8 @@ async function start(): Promise<void> {
       flying
         ? fly.captured
           ? 'WASD move · Space/Q up/down · Shift fast · wheel speed · F drive · Esc release'
-          : 'click to fly · F drive · B masks · M map · F3 hide'
-        : `view ${chase.mode} · G wheels · U colliders · B masks · M map · F fly · F3 hide`,
+          : 'click to fly · F drive · B masks · Y forest · M map · F3 hide'
+        : `view ${chase.mode} · G wheels · U colliders · B masks · Y forest · M map · F fly · F3 hide`,
     );
     hud.textContent = lines.join('\n');
   };
@@ -1139,6 +1143,9 @@ async function start(): Promise<void> {
       const bare = [...(vectors.buildings ?? []), ...pois.buildings].map((b): number[][] => b.outline).concat(pois.clear);
       vegetation = await Vegetation.create(renderer, index, welcome.seed, settings.plantRange, settings.farTreeRange, seeThrough, seasonAt(CALENDAR, seasonStep(environment.dayOfYear())), bare);
       scene.add(vegetation.group);
+      // Chances changed in the Forest panel (F3, then Y) and not yet saved into defs/.
+      const tweaks = loadTweaks();
+      if (isTuned(tweaks)) vegetation.retune(tuneRules(RULES, tweaks));
       // ?atlas=1 stands the far-tree pictures up in front of the start position; ?atlas=normals which way they face.
       if (params.get('atlas') === '1' || params.get('atlas') === 'normals') {
         const board = vegetation.atlasBoard(40, params.get('atlas') === 'normals');
@@ -1505,6 +1512,15 @@ async function start(): Promise<void> {
 
   /** Starts over with the saved settings, putting the vehicle back where it is now. */
   const rebuild = (): void => {
+    keepPlace();
+    // The URL's preset and vehicle would override what was just chosen.
+    const next = new URLSearchParams(location.search);
+    next.delete('quality');
+    next.delete('vehicle');
+    location.search = next.toString();
+  };
+  /** Keeps where the vehicle is for the next load of this tab. */
+  function keepPlace(): void {
     const w = world;
     try {
       if (w && !w.unplaced) {
@@ -1515,12 +1531,13 @@ async function start(): Promise<void> {
     } catch {
       // Without storage the vehicle starts at the spawn point instead.
     }
-    // The URL's preset and vehicle would override what was just chosen.
-    const next = new URLSearchParams(location.search);
-    next.delete('quality');
-    next.delete('vehicle');
-    location.search = next.toString();
-  };
+  }
+  // F3, then Y: how much of each layer and species grows.
+  const forest = new ForestPanel(forestRoot, RULES, new Map(SPECIES.map((s) => [s.name, s.title])), loadTweaks(), {
+    change: (t) => world?.vegetation?.retune(tuneRules(RULES, t)),
+    keepPlace,
+    reload: () => location.reload(),
+  });
 
   const showCredits = (on: boolean): void => {
     if (on) fillCredits(credits, world?.index ?? null);
@@ -1543,6 +1560,7 @@ async function start(): Promise<void> {
     audio.paused = false;
     menu.hide();
     if (panel.open) panel.toggle();
+    if (forest.open) forest.toggle();
     showCredits(false);
   };
 
@@ -1688,6 +1706,7 @@ async function start(): Promise<void> {
       if (credits.style.display === 'flex') showCredits(false);
       else if (w?.map.open) toggleMap();
       else if (panel.open) panel.toggle();
+      else if (forest.open) forest.toggle();
       else if (menu.open) {
         if (menu.back()) resume();
       } else pause();
@@ -1729,7 +1748,7 @@ async function start(): Promise<void> {
       return;
     }
     // The developer's keys work only while the developer read-out shows (F3).
-    if (!debug && ['KeyB', 'KeyF', 'KeyU', 'KeyG'].includes(e.code)) return;
+    if (!debug && ['KeyB', 'KeyF', 'KeyU', 'KeyG', 'KeyY'].includes(e.code)) return;
     // With the drone out the vehicle waits: no camera views, winch, gears or resetting.
     if (drone.flown && ['KeyV', 'KeyE', 'KeyX', 'KeyZ', 'KeyL', 'KeyR', 'KeyF'].includes(e.code)) return;
     switch (e.code) {
@@ -1763,6 +1782,9 @@ async function start(): Promise<void> {
       case 'KeyT':
         panel.toggle();
         if (w) panel.refresh(w.environment);
+        break;
+      case 'KeyY':
+        forest.toggle();
         break;
       case 'BracketLeft':
       case 'BracketRight':

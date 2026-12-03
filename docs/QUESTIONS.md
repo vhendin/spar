@@ -5,6 +5,33 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
+### Forest panel (#2, step 1 of 2: density)
+
+- **Asked and decided (2026-12-03, the user):**
+  - A live panel in the game (F3 on, then Y), rather than a settings file for the importer.
+  - Sliders: density per layer, density per species, and clearance from roads (step 2).
+  - Keeping: "Save to defs", on the dev server only, writes the values into defs/; elsewhere
+    the panel works for that browser only.
+- **Done:**
+  - One slider per layer (trees, rocks, stumps and slash, shrubs, grass sedge and reed) and
+    one per species, 0 to 4×. Layer and species multiply each rule's chances.
+  - The forest round you is placed again a quarter second after a slider rests, nearest
+    first; what stands stays until its replacement comes, far-tree pictures too.
+  - Kept in this browser (`spar.forest`, not the account) until saved. "All back to 1×".
+  - "Save to defs" (dev server, from this computer only) writes the new chances into
+    defs/biomes.json, rounded to three digits, and the page loads again with the vehicle
+    where it was. The dev server takes only new chances for the rules already there.
+- **Open:**
+  - A cell holds one object at most: past about 1 object per cell, more adds nothing (a
+    sum above 2.2 in a layer and land cover also fails a defs test). Is 4× enough reach, or
+    too much?
+  - Others connected see the forest from defs/, not your tweaks; trees you fell where they
+    differ will look odd to them until saved and rebuilt. Fine for a developer's knob?
+- **Next (step 2):** clearance from roads. The verges are baked in by the importer today
+  (canopy cut to 0 beside roads, young trees beyond); they move to the browser, with
+  sliders for roads, tracks and paths, and every area rebuilt once.
+- **Not tried in the browser:** only typecheck, tests and a build (the dev server is yours to run).
+
 ### Drone recon (#4, this commit; step 3 of 3)
 
 - **Asked and decided:** below, under "Drone running out and recon".

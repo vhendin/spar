@@ -14,6 +14,7 @@ export const PATCH = 32;
 
 export type VegetationRequest =
   | { kind: 'init'; index: RegionIndex; layers: CompiledLayer[]; seed: number; buildings: number[][][] }
+  | { kind: 'layers'; layers: CompiledLayer[] }
   | { kind: 'tile'; id: number; x: number; z: number }
   | { kind: 'patch'; id: number; x: number; z: number };
 
@@ -105,6 +106,11 @@ self.onmessage = (ev: MessageEvent<VegetationRequest>): void => {
   if (req.kind === 'init') {
     ({ index, layers, seed } = req);
     buildings = footprints(req.buildings, Math.max(0, ...layers.map((l) => l.yard?.thin ?? 0)));
+    return;
+  }
+  if (req.kind === 'layers') {
+    // Other chances, from the Forest panel: the jobs after this place by them.
+    layers = req.layers;
     return;
   }
   place(req.kind, req.x, req.z).then(

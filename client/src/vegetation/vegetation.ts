@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { RegionIndex, SeasonState, Species } from '@spar/shared';
+import type { RegionIndex, SeasonState, Species, VegetationRules } from '@spar/shared';
 import { RULES, SPECIES } from './defs';
 import { generate, SUMMER, type Detail, type MeshData } from './generators';
 import { copyReach, needsCopy, REFILL_MOVE, shownBy } from './coverage';
@@ -154,6 +154,9 @@ interface Area {
   layers: PlacedLayer[];
   impostor: THREE.Mesh | null;
   distance: number;
+  /** The rules its objects were placed by (see retune), and whether it is being placed again. */
+  generation: number;
+  asking: boolean;
 }
 
 /** Streams and draws everything that grows or lies on the ground of one region. */
@@ -179,6 +182,8 @@ export class Vegetation {
   private readonly patchReach: number;
   private nextId = 1;
   private inFlight = 0;
+  /** Counts the changes of rules (retune); areas placed by older rules are placed again. */
+  private generation = 0;
   private lastScan = new THREE.Vector3(Infinity, 0, Infinity);
   /** Where the camera was at the last refill of the mesh copies. */
   private lastFill = new THREE.Vector3(Infinity, 0, Infinity);
@@ -224,22 +229,15 @@ export class Vegetation {
   private constructor(
     private readonly index: RegionIndex,
     private readonly seed: number,
-    range: number,
-    farRange: number,
+    private readonly range: number,
+    private readonly farRange: number,
     private readonly seeThrough: SeeThrough | null,
     season: SeasonState,
     private readonly buildings: number[][][],
   ) {
     this.season = season;
     this.group.name = 'vegetation';
-    this.layers = compileRules(RULES, SPECIES, index.masks.biomes).map((l) => ({
-      ...l,
-      ranges: {
-        full: l.ranges.full * range,
-        ...(l.ranges.low !== undefined ? { low: l.ranges.low * range } : {}),
-        ...(l.ranges.impostor !== undefined ? { impostor: Math.max(l.ranges.impostor * farRange, (l.ranges.low ?? l.ranges.full) * range * 1.5) } : {}),
-      },
-    }));
+    this.layers = this.compile(RULES);
     this.tileLayers = this.layers.filter((l) => l.batch === 'tile');
     this.patchLayers = this.layers.filter((l) => l.batch === 'patch');
     this.impostorRange = Math.max(0, ...this.tileLayers.map((l) => l.ranges.impostor ?? 0));
@@ -247,7 +245,32 @@ export class Vegetation {
     const reach = (l: CompiledLayer): number => copyReach(l.ranges, l.ranges.low === undefined ? 'full' : 'low') + REFILL_MOVE;
     this.tileReach = Math.max(...this.tileLayers.map(reach));
     this.patchReach = this.patchLayers.length ? Math.max(...this.patchLayers.map(reach)) : 0;
+  }
 
+  private compile(rules: VegetationRules): CompiledLayer[] {
+    const { range, farRange } = this;
+    return compileRules(rules, SPECIES, this.index.masks.biomes).map((l) => ({
+      ...l,
+      ranges: {
+        full: l.ranges.full * range,
+        ...(l.ranges.low !== undefined ? { low: l.ranges.low * range } : {}),
+        ...(l.ranges.impostor !== undefined ? { impostor: Math.max(l.ranges.impostor * farRange, (l.ranges.low ?? l.ranges.full) * range * 1.5) } : {}),
+      },
+    }));
+  }
+
+  /**
+   * Places everything again by other chances (the Forest panel): the same layers and
+   * species, other numbers. What stands now stays until its replacement is placed,
+   * nearest first.
+   */
+  retune(rules: VegetationRules): void {
+    const fresh = this.compile(rules);
+    for (const layer of this.layers) layer.rules = fresh[layer.id]!.rules;
+    this.generation++;
+    this.post({ kind: 'layers', layers: this.layers });
+    // Ask again at once rather than after the next move.
+    this.lastScan.set(Infinity, 0, Infinity);
   }
 
   private async prepare(renderer: THREE.WebGPURenderer): Promise<void> {
@@ -488,7 +511,10 @@ export class Vegetation {
         const distance = Vegetation.distance(camera, i * size, j * size, size);
         if (distance > range) continue;
         const key = `${i},${j}`;
-        if (!areas.has(key)) missing.push({ x: i * size, z: j * size, state: 'loading', layers: [], impostor: null, distance });
+        const known = areas.get(key);
+        if (!known) missing.push({ x: i * size, z: j * size, state: 'loading', layers: [], impostor: null, distance, generation: this.generation, asking: false });
+        // Placed by rules since changed: placed again, the old objects standing meanwhile.
+        else if (known.state === 'ready' && known.generation < this.generation && !known.asking) missing.push(Object.assign(known, { distance }));
       }
     }
     missing.sort((a, b) => a.distance - b.distance);
@@ -508,9 +534,19 @@ export class Vegetation {
 
   private request(area: Area, areas: Map<string, Area>, kind: 'tile' | 'patch'): void {
     const id = this.nextId++;
+    const generation = this.generation;
     this.inFlight++;
+    area.asking = true;
     this.pending.set(id, (reply) => {
       this.inFlight--;
+      area.asking = false;
+      if (area.state === 'ready') {
+        // Placed again: kept as it was if that failed, or if it was dropped meanwhile, out of range.
+        const size = kind === 'tile' ? this.index.tileSize : PATCH;
+        if (!reply.ok || areas.get(`${area.x / size},${area.z / size}`) !== area || generation <= area.generation) return;
+        if (kind === 'tile') this.dropImpostor(area);
+      }
+      area.generation = generation;
       if (!reply.ok) {
         // Forget it so a later scan asks again.
         for (const [key, value] of areas) if (value === area) areas.delete(key);
