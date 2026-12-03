@@ -30,7 +30,10 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 - **Next (step 2):** clearance from roads. The verges are baked in by the importer today
   (canopy cut to 0 beside roads, young trees beyond); they move to the browser, with
   sliders for roads, tracks and paths, and every area rebuilt once.
-- **Not tried in the browser:** only typecheck, tests and a build (the dev server is yours to run).
+- **Tried in headless Chrome (2026-12-03), at Ottsjö:** trees at 0× left no far trees (117k
+  before), 2.5× gave 268k, kept over a reload; "All back to 1×" gave the 117k again. Spruce at
+  1.5× saved 0.19 → 0.285 and 0.056 → 0.084 into defs/biomes.json and nothing else, and the
+  page loaded again where the vehicle stood (the test save was undone).
 
 ### Drone recon (#4, this commit; step 3 of 3)
 

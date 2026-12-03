@@ -32,7 +32,8 @@ function saveForest(): Plugin {
         });
         req.on('end', () => {
           void (async () => {
-            const defs = JSON.parse(await readFile(BIOMES, 'utf8')) as { rules: { biomes: Record<string, number> }[] };
+            const text = await readFile(BIOMES, 'utf8');
+            const defs = JSON.parse(text) as { rules: { biomes: Record<string, number> }[] };
             let chances: unknown;
             try {
               chances = (JSON.parse(body) as { biomes?: unknown }).biomes;
@@ -50,7 +51,15 @@ function saveForest(): Plugin {
                 rule.biomes[name] = v;
               }
             }
-            await writeFile(BIOMES, JSON.stringify(defs, null, 2) + '\n');
+            // Only the chance blocks are rewritten, so the rest keeps its look (1.0 stays 1.0).
+            const blocks = /^( *)"biomes": \{[^{}]*\}/gm;
+            if ((text.match(blocks) ?? []).length !== defs.rules.length) return answer(500, 'defs/biomes.json has a look this cannot keep.');
+            let n = 0;
+            const written = text.replace(blocks, (_, indent: string) => {
+              const lines = Object.entries(defs.rules[n++]!.biomes).map(([name, v]) => `${indent}  ${JSON.stringify(name)}: ${v}`);
+              return `${indent}"biomes": {\n${lines.join(',\n')}\n${indent}}`;
+            });
+            await writeFile(BIOMES, written);
             answer(200, 'Saved.');
           })().catch((err: unknown) => answer(500, err instanceof Error ? err.message : String(err)));
         });
