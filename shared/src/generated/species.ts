@@ -44,6 +44,10 @@ export interface Species {
    */
   deciduous: boolean;
   wind: SpeciesWind;
+  /**
+   * Undergrowth a vehicle pushes through rather than hits: newtons it holds the vehicle back with, per metre of the plant's height, while the vehicle's front is in it (about a metre's travel). Flattened plants hold back less. Left out, it does not slow a vehicle.
+   */
+  drag?: number;
   collider?: SpeciesCollider;
 }
 export interface SpeciesColors {

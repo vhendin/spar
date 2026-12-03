@@ -56,6 +56,11 @@
       "required": ["stiffness"],
       "properties": { "stiffness": { "description": "0 sways freely, 1 does not move.", "type": "number", "minimum": 0, "maximum": 1 } }
     },
+    "drag": {
+      "description": "Undergrowth a vehicle pushes through rather than hits: newtons it holds the vehicle back with, per metre of the plant's height, while the vehicle's front is in it (about a metre's travel). Flattened plants hold back less. Left out, it does not slow a vehicle.",
+      "type": "number",
+      "minimum": 0
+    },
     "collider": {
       "title": "SpeciesCollider",
       "description": "Present when vehicles can hit it. A trunk is a post, a rock is a ball.",

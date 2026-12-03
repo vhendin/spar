@@ -29,5 +29,6 @@
   "deciduous": true,
   "wind": {
     "stiffness": 0.6
-  }
+  },
+  "drag": 2000
 }

@@ -27,6 +27,7 @@ import { GroundStore } from './vehicle/groundStore';
 import { DriveInput } from './vehicle/input';
 import { buttonName, PadControls, type PadAction } from './vehicle/gamepad';
 import { Obstacles } from './vehicle/obstacles';
+import { Undergrowth } from './vehicle/undergrowth';
 import { driveReadout } from './vehicle/overlay';
 import { VehicleSim } from './vehicle/sim';
 import { Spray } from './vehicle/spray';
@@ -377,6 +378,8 @@ async function start(): Promise<void> {
   });
   // The other drivers, and the chat with them.
   const others = new Others(scene, Object.values(VEHICLES));
+  /** What the undergrowth in front of our vehicle holds it back with. */
+  const undergrowth = new Undergrowth();
   others.audio = audio;
   /** Pushes against the vehicle body gathered over the physics steps of a frame, for its sound. */
   const impacts: Impact[] = [];
@@ -2568,7 +2571,10 @@ async function start(): Promise<void> {
         const shading = w.vegetation.shading;
         env.lights(shading.sunLight.value, shading.skyLight.value, shading.groundLight.value);
         shading.lightFrom.value.copy(env.lightFrom);
-        if (!w.unplaced) w.vegetation.shading.trample.update(paused ? 0 : dt, w.sim, w.view.group);
+        const trample = w.vegetation.shading.trample;
+        // Undergrowth ahead holds the vehicle back, read before this frame's wheels flatten it.
+        if (!w.unplaced) undergrowth.update(now / 1000, paused ? 0 : dt, w.sim, w.vegetation, (x, z) => trample.flattened(x, z), (x, z) => w.ground.snowAt(x, z));
+        if (!w.unplaced) trample.update(paused ? 0 : dt, w.sim, w.view.group);
       }
       timer.lap('sky');
       // Mud, dust and water off the tyres.

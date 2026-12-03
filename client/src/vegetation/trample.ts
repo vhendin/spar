@@ -79,6 +79,14 @@ export class Trample {
     }
   }
 
+  /** How flattened the plants at a world position are, 0 standing to 1 crushed. */
+  flattened(x: number, z: number): number {
+    const i = Math.floor(x / TRAMPLE_CELL), j = Math.floor(z / TRAMPLE_CELL);
+    const n = TRAMPLE_SIZE;
+    if (!this.started || Math.abs(i - this.cx) >= n / 2 || Math.abs(j - this.cz) >= n / 2) return 0;
+    return this.data[this.texel(i, j)]! / 255;
+  }
+
   /** Flattens plants within `radius` metres of a point to at least `amount`, lying along (dx, dz). */
   private press(x: number, z: number, radius: number, amount: number, dx: number, dz: number): void {
     const r = Math.ceil(radius / TRAMPLE_CELL);

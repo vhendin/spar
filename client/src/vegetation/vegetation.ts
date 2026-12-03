@@ -443,6 +443,27 @@ export class Vegetation {
     }
   }
 
+  /**
+   * Visits every low plant within `radius` of a point that holds a vehicle back as it pushes
+   * through (species with a drag), giving its drag per metre of height, position and height.
+   */
+  forEachUndergrowth(x: number, z: number, radius: number, visit: (drag: number, px: number, pz: number, size: number) => void): void {
+    for (const patch of this.patches.values()) {
+      if (patch.state !== 'ready') continue;
+      if (Math.max(patch.x - x, 0, x - patch.x - PATCH) > radius || Math.max(patch.z - z, 0, z - patch.z - PATCH) > radius) continue;
+      for (const placed of patch.layers) {
+        for (let k = 0; k < placed.count; k++) {
+          const drag = SPECIES[placed.species[k]!]!.drag;
+          if (!drag) continue;
+          const at = k * STRIDE;
+          const px = placed.data[at]!, pz = placed.data[at + 2]!;
+          if ((px - x) * (px - x) + (pz - z) * (pz - z) > radius * radius) continue;
+          visit(drag, px, pz, placed.data[at + 3]!);
+        }
+      }
+    }
+  }
+
   isFelled(key: string): boolean {
     return this.felled.has(key);
   }

@@ -309,6 +309,21 @@ describe('forest floor', () => {
     // It rocks over them.
     expect(rough.rocking).toBeGreaterThan(road.rocking * 3);
   });
+
+  it('is held back by undergrowth, more the thicker it is', () => {
+    const drive = (undergrowth: number) => {
+      const { car, run } = setup('tgb11', { ground: () => 'grass' });
+      car.undergrowth = undergrowth;
+      run(1);
+      run(10, { throttle: 1 });
+      return car.speed;
+    };
+    const open = drive(0), heath = drive(1000), thicket = drive(5000);
+    expect(heath).toBeLessThan(open * 0.95);
+    expect(thicket).toBeLessThan(heath * 0.8);
+    // Thick as it is, the vehicle still gets through.
+    expect(thicket).toBeGreaterThan(3);
+  });
 });
 
 describe('lake ice', () => {

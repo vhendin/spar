@@ -5,7 +5,48 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
-### Woodland driving (#6, this commit; step 1 of 4)
+### More interesting driving: suggestions (2026-12-03)
+
+- **Asked:** other ways to make the driving more interesting.
+- **Decided (the user):** ruts that last (#7) and fallen logs with windthrow, also across roads
+  after a windy day (#8) became issues. The rest are kept here, no issues:
+  - **Clues in the plants:** sedge and reeds mean softer ground; a stump or rock hidden in tall reeds.
+  - **Hidden things under snow:** stumps, rocks and ditch edges covered; frozen bog that holds
+    in the morning and gives way later.
+  - **Tyre pressure:** a key to air down for bog, sand and snow and pump up on the road; works
+    through the ground pressure model; less speed and looser handling on the road.
+  - **Wheel and tyre cameras** and a side-tilt meter on the dash, for placing wheels while crawling.
+  - **Brakes and heat:** brakes fade on long descents without low range and engine braking; the
+    engine runs hot crawling in low range on a warm day.
+  - **Fording properly:** current pushing in faster streams, a gravel or silt bottom, the depth
+    seen from the drone or by stopping to look.
+- **Open:** whether and when to take any of these up.
+
+### Woodland undergrowth (#6, this commit; step 2 of 4)
+
+- **Asked and decided (2026-12-03, the user):** undergrowth only slows the vehicle; no
+  sideways shove from a bush hit off-centre, for now.
+- **Done:**
+  - Low plants hold the vehicle back while its front (its rear when reversing) pushes into
+    them: the plants in a strip a metre deep and as wide as the body, counted ten times a
+    second and eased in. More the faster it goes (twice as much at 29 km/h as at a crawl).
+  - Each species has a `drag` in its file in `defs/species/` (newtons per metre of its height):
+    grass and sedge 400, reed and fireweed 800, blueberry 2000, heather 3000, juniper 3000 (a
+    2 m juniper about 6 kN while you are in it). Trees, rocks, stumps and slash have none.
+  - Plants already flattened (your own tracks, until they stand up again) hold back less;
+    plants under snow not at all.
+  - F3 shows "undergrowth 1.2 kN" next to the ground pressure; the body brushing through it
+    is heard (a soft hiss, louder the thicker and faster).
+  - Roughly, at most, for a strip of 2 m²: wet forest, grassland, scrub and wetland 1.6–1.9 kN
+    (mostly reeds, where it is wet enough for them), heath, farmland and clear-cuts about 0.4
+    kN. A Terrängbil 11 (2.4 t) in the thickest of it is held back by about 8 % of its weight
+    at a crawl, 16 % at 29 km/h: about as much again as the forest floor itself.
+- **Not tried in the browser:** only in the tests.
+- **Open:**
+  - Enough, too much? Juniper and reeds noticeable, heath light: is that the right order?
+  - The brushing sound: there, too loud, too quiet?
+
+### Woodland driving (#6, 31a05d9; step 1 of 4)
 
 The issue: driving through woodland is far too fast, like pavement with trees in the way.
 Four steps, each tried before the next: (1) the forest floor itself, (2) slowing in

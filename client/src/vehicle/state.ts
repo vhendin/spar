@@ -20,4 +20,6 @@ export interface VehicleState extends VehicleShape {
   readonly drowned: boolean;
   /** Deepest water around the vehicle, metres above the bottom of its tyres. */
   readonly wading: number;
+  /** Newtons the undergrowth in front holds it back with; left out for other drivers' vehicles. */
+  readonly undergrowth?: number;
 }

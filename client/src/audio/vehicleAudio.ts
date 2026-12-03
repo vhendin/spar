@@ -39,6 +39,8 @@ const VOICES: Record<string, Voice> = {
   bog: { buffer: 'gurgle', filter: 'lowpass', frequency: 900, q: 0.8, gain: 0.9, full: 6, rate: 0.8 },
   snow: { buffer: 'crackle', filter: 'lowpass', frequency: 650, q: 0.7, gain: 0.4, full: 10, rate: 0.5 },
   ice: { buffer: 'white', filter: 'highpass', frequency: 3000, q: 0.5, gain: 0.08, full: 20, rate: 0 },
+  // Not a ground: branches and stalks brushing along the body in undergrowth.
+  brush: { buffer: 'white', filter: 'bandpass', frequency: 3200, q: 0.45, gain: 0.3, full: 6, rate: 0 },
   water: { buffer: 'bubbles', filter: 'bandpass', frequency: 1300, q: 0.4, gain: 1.1, full: 6, rate: 0.6 },
 };
 
@@ -337,6 +339,9 @@ export class VehicleAudio {
     });
     this.bumpQuiet -= dt;
     this.stopQuiet -= dt;
+    // Undergrowth brushing along the body, louder the thicker it is and the faster through it.
+    const plants = sim.undergrowth ?? 0;
+    if (plants > 0) levels.set('brush', Math.min(8, speed) * Math.min(1.2, plants / 2500));
 
     // Landing: after a while with every wheel in the air, the first one down; as hard as the fall was fast.
     const vy = sim.body.linvel().y;

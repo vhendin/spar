@@ -121,6 +121,8 @@ const SNOW_DUSTING = 0.03;
 const ROUGH_DRAG = 0.2;
 /** Snow this deep (metres) fills the bumps in. */
 const ROUGH_SNOW = 0.3;
+/** Undergrowth holds back this much more at each further this many metres a second. */
+const UNDERGROWTH_SPEED = 8;
 
 /**
  * Bumps of uneven ground at a world position, 0 (a hollow) to 1 (the top of a hummock):
@@ -353,6 +355,11 @@ export class VehicleSim {
   private againstHeld = 0;
   /** Air suspension: which of the definition's ride levels is chosen. */
   ride = 0;
+  /**
+   * Newtons the undergrowth being pushed through holds the vehicle back with at a crawl
+   * (set from outside, see Undergrowth); more the faster it goes.
+   */
+  undergrowth = 0;
   /**
    * Metres the body stands above where groundClearance puts it, moving towards the chosen
    * level's height (below 0 at a level lower than normal).
@@ -879,7 +886,9 @@ export class VehicleSim {
         const belly = Math.max(0, wheel.snow * SNOW_PACK - this.clearance - wheel.sink);
         // Bumps hold it back more the faster it goes over them.
         const rough = ROUGH_DRAG * (this.roughUnder[i] ?? 0) * Math.abs(this.speed);
-        const sunk = ((wheel.snow ? SNOW_RUT : RUT_DRAG) * (wheel.sink / def.wheels.radius) ** 2 + SNOW_DRAG * wheel.snow + SNOW_BELLY * belly + rough) * wheel.load;
+        // So does undergrowth, shared out by the weight on each wheel.
+        const plants = (this.undergrowth / (def.chassis.mass * GRAVITY)) * (1 + Math.abs(this.speed) / UNDERGROWTH_SPEED);
+        const sunk = ((wheel.snow ? SNOW_RUT : RUT_DRAG) * (wheel.sink / def.wheels.radius) ** 2 + SNOW_DRAG * wheel.snow + SNOW_BELLY * belly + rough + plants) * wheel.load;
         let force = axle.driven ? split.forces[d]! : 0;
         if (force !== 0) {
           const drag = tire.rollingResistance * wheel.load + sunk;
