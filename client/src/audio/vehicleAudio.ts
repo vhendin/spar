@@ -31,6 +31,8 @@ const VOICES: Record<string, Voice> = {
   asphalt: { buffer: 'white', filter: 'lowpass', frequency: 420, q: 0.6, gain: 0.22, full: 20, rate: 0 },
   gravel: { buffer: 'gravel', filter: 'bandpass', frequency: 2400, q: 0.5, gain: 0.7, full: 14, rate: 0.8 },
   dirt: { buffer: 'crackle', filter: 'lowpass', frequency: 1100, q: 0.7, gain: 0.55, full: 12, rate: 0.7 },
+  // Twigs and cones snapping in the moss.
+  forest: { buffer: 'crackle', filter: 'bandpass', frequency: 1600, q: 0.6, gain: 0.4, full: 10, rate: 0.75 },
   rock: { buffer: 'crackle', filter: 'bandpass', frequency: 900, q: 0.6, gain: 0.5, full: 10, rate: 0.6 },
   grass: { buffer: 'white', filter: 'bandpass', frequency: 2600, q: 0.6, gain: 0.12, full: 12, rate: 0 },
   sand: { buffer: 'white', filter: 'bandpass', frequency: 1400, q: 0.5, gain: 0.16, full: 10, rate: 0 },
@@ -328,7 +330,7 @@ export class VehicleAudio {
       };
       add(wheel.ground, share * surface);
       // Wet dirt and grass squelch a bit too.
-      if ((wheel.ground === 'dirt' || wheel.ground === 'grass') && wetness > 0.3) add('bog', share * surface * 0.3 * wetness);
+      if ((wheel.ground === 'dirt' || wheel.ground === 'forest' || wheel.ground === 'grass') && wetness > 0.3) add('bog', share * surface * 0.3 * wetness);
       if (wheel.ground === 'asphalt' || wheel.ground === 'rock') squeal = Math.max(squeal, Math.max(wheel.skid, Math.min(1, (Math.abs(wheel.slide) - 2) / 4)));
       if (wheel.ground !== 'water' && wheel.ground !== 'bog') wetRoll += share * wetness * surface;
       rate = Math.max(rate, surface);

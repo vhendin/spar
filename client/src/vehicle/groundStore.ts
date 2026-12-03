@@ -28,7 +28,7 @@ const MAX_HOLES = 8;
 /** Radius of the hole a vehicle breaks, metres. */
 const HOLE_RADIUS = 3.5;
 /** Ground a stake can be dug into; rock only under this much snow, metres. */
-const HOLDS = new Set(['dirt', 'grass', 'gravel', 'sand', 'bog', 'snow']);
+const HOLDS = new Set(['dirt', 'forest', 'grass', 'gravel', 'sand', 'bog', 'snow']);
 const SNOW_HOLD = 0.4;
 /** Sand this wet (rain, or ground where water gathers, 0..1) lets a stake plough. */
 const WET_SAND = 0.4;
@@ -195,6 +195,10 @@ export class GroundStore implements GroundProbe {
     if (!HOLDS.has(ground)) return null;
     const soaked = this.planes.wetness >= 0 ? s.mask[this.planes.wetness * s.plane + s.at]! / 255 : 0;
     return { y, soft: ground === 'bog' || (ground === 'sand' && Math.max(this.rain, soaked) >= WET_SAND) };
+  }
+
+  roughness(x: number, z: number): number {
+    return GROUND.rough?.[this.groundAt(x, z)] ?? 0;
   }
 
   softness(x: number, z: number): number {

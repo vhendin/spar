@@ -29,6 +29,7 @@ interface Mark {
 const MARKS: Record<string, Mark> = {
   bog: { dry: 0.8, wet: 1, color: [0.05, 0.04, 0.025] },
   dirt: { dry: 0.45, wet: 0.85, color: [0.09, 0.065, 0.04] },
+  forest: { dry: 0.35, wet: 0.75, color: [0.06, 0.05, 0.03] },
   sand: { dry: 0.5, wet: 0.7, color: [0.3, 0.24, 0.16] },
   grass: { dry: 0.3, wet: 0.6, color: [0.07, 0.075, 0.03] },
   gravel: { dry: 0.18, wet: 0.35, color: [0.17, 0.16, 0.14] },

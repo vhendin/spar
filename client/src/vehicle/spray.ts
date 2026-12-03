@@ -26,6 +26,8 @@ interface Look {
 
 const LOOKS: Record<string, Look> = {
   dirt: { dry: [0.36, 0.28, 0.2], wet: [0.17, 0.12, 0.08], rate: 220, dust: 1, size: 0.1, splash: 0 },
+  // Needles, moss and humus: dark, and little dust under the trees.
+  forest: { dry: [0.25, 0.2, 0.13], wet: [0.12, 0.09, 0.06], rate: 170, dust: 0.35, size: 0.11, splash: 0 },
   bog: { dry: [0.2, 0.16, 0.1], wet: [0.09, 0.07, 0.05], rate: 300, dust: 0.2, size: 0.13, splash: 0.35 },
   grass: { dry: [0.3, 0.32, 0.17], wet: [0.17, 0.16, 0.08], rate: 130, dust: 0.3, size: 0.11, splash: 0 },
   gravel: { dry: [0.48, 0.46, 0.42], wet: [0.3, 0.29, 0.27], rate: 150, dust: 1, size: 0.08, splash: 0 },

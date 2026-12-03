@@ -5,6 +5,33 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
+### Woodland driving (#6, this commit; step 1 of 4)
+
+The issue: driving through woodland is far too fast, like pavement with trees in the way.
+Four steps, each tried before the next: (1) the forest floor itself, (2) slowing in
+undergrowth (shrubs, juniper, reeds, ground cover), (3) rocks, stumps and slabs that are solid
+(most boulders, those under 0.7 m, have no collider now, nor do stumps or slabs), (4) denser forest
+(the forest panel, Y with F3 on, can try that already).
+
+- **Done (step 1):**
+  - Forest and clear-cuts are a ground of their own, `forest` (they were `dirt`, like a dirt
+    road): rolling resistance 0.10 (dirt 0.05), grip 0.06 below dirt's, a little softer
+    (0.1 dry, 0.4 soaked). Roads and paths through the forest are as before.
+  - It is uneven: bumps up to 6 cm (`rough` in `defs/ground.json`), hummocks a few metres
+    across with roots and stones on them. They lift each wheel as it rolls (the wheel is drawn
+    on the ground and the body rocks) and hold the vehicle back the faster it goes.
+  - Top speed on open, flat forest floor, flat out for 40 s (dirt road in brackets):
+    Terrängbil 11 about 32 km/h (79), Terrängbil 13 23 (75), light 4×4 36 (99), Terrängkombi
+    67 (160), Elpickup 105 (181; it has the power). Trees in the way come on top of that.
+  - Its own sounds, spray, tracks and mud: twigs crackling, dark humus, little dust.
+- **Not tried in the browser:** only in the tests. Try it at the "Forest" start on the proving
+  ground (the forest track beside it is still dirt, to compare) and in Vålådalen.
+- **Open:**
+  - Pace: about right, still too fast, too slow? (`rough` in `defs/ground.json` sets both
+    the bumps and how much they hold back; `forest` in each vehicle's `rollingResistance` the rest.)
+  - Is the rocking over the bumps felt enough, or too much?
+  - Should heath and bare rock be a little uneven too?
+
 ### Drone recon (#4, this commit; step 3 of 3)
 
 - **Asked and decided:** below, under "Drone running out and recon".

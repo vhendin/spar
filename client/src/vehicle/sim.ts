@@ -113,6 +113,38 @@ const SNOW_BELLY = 0.25;
 const SNOW_DIG = 0.3;
 /** Thinner than this (metres) and the snow is only a dusting: the ground beneath decides. */
 const SNOW_DUSTING = 0.03;
+/**
+ * Uneven ground (roots and hummocks on the forest floor): its bumps lift each wheel as it
+ * rolls over them, and hold the vehicle back the faster it goes, as the springs and tyres
+ * soak them up: this share of the load per metre of bump height per metre a second.
+ */
+const ROUGH_DRAG = 0.2;
+/** Snow this deep (metres) fills the bumps in. */
+const ROUGH_SNOW = 0.3;
+
+/**
+ * Bumps of uneven ground at a world position, 0 (a hollow) to 1 (the top of a hummock):
+ * hummocks a few metres across, with roots and stones on them.
+ */
+export function bumps(x: number, z: number): number {
+  return 0.65 * lattice(x / 2.5, z / 2.5) + 0.35 * lattice(x / 0.8 + 17.3, z / 0.8 - 4.1);
+}
+
+/** Smooth value noise, 0..1, on a lattice of unit cells. */
+function lattice(x: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(z);
+  const u = x - i, v = z - j;
+  const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+  return (a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv;
+}
+
+function hash(i: number, j: number): number {
+  let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 /** Kilograms per cubic metre of air near the ground. */
 const AIR_DENSITY = 1.2;
@@ -209,6 +241,8 @@ export interface GroundProbe {
   wetness(): number;
   /** How far the ground gives under a tyre: 0 firm to 1 a soft bog. */
   softness(x: number, z: number): number;
+  /** Height of the bumps of uneven ground, metres; 0 or left out where it is smooth. */
+  roughness?(x: number, z: number): number;
   /** Metres of water over the ground at a world position; 0 on land. */
   waterDepth(x: number, z: number): number;
   /** Thickness of ice over that water, metres; 0 or left out where it is open. */
@@ -343,6 +377,9 @@ export class VehicleSim {
   readonly iceNeeded: number;
   /** Water under each wheel where it touches, once ice is taken into account. */
   private readonly waterUnder: number[] = [];
+  /** Per wheel: the height of the bumps of the ground under it, and how far they lift it now (metres). */
+  private readonly roughUnder: number[] = [];
+  private readonly lifted: number[] = [];
   /** Whether the body still bumps into the ground; not while it sits deep in a lake. */
   private bodyMeetsGround = true;
   /** Seconds with the intake under water, or the engine drowned and out of it. */
@@ -840,7 +877,9 @@ export class VehicleSim {
         // a standstill, slowing it once rolling. Off the drive it all goes on the brake.
         // Ruts drag, and so does snow pushed aside.
         const belly = Math.max(0, wheel.snow * SNOW_PACK - this.clearance - wheel.sink);
-        const sunk = ((wheel.snow ? SNOW_RUT : RUT_DRAG) * (wheel.sink / def.wheels.radius) ** 2 + SNOW_DRAG * wheel.snow + SNOW_BELLY * belly) * wheel.load;
+        // Bumps hold it back more the faster it goes over them.
+        const rough = ROUGH_DRAG * (this.roughUnder[i] ?? 0) * Math.abs(this.speed);
+        const sunk = ((wheel.snow ? SNOW_RUT : RUT_DRAG) * (wheel.sink / def.wheels.radius) ** 2 + SNOW_DRAG * wheel.snow + SNOW_BELLY * belly + rough) * wheel.load;
         let force = axle.driven ? split.forces[d]! : 0;
         if (force !== 0) {
           const drag = tire.rollingResistance * wheel.load + sunk;
@@ -885,9 +924,9 @@ export class VehicleSim {
     for (let i = 0; i < this.wheels.length; i++) {
       const wheel = this.wheels[i]!;
       // Counted from where the wheel hangs at the normal ride height, so it shows where the wheel is.
-      // Shown hanging no further than its travel.
+      // Shown hanging no further than its travel, and on the drawn ground rather than up on a bump.
       const length = Math.min(c.wheelSuspensionLength(i) ?? this.restLength[i]!, this.restLength[i]! + this.travel[i]!);
-      wheel.suspension = length + this.lift;
+      wheel.suspension = length + this.lift + (this.lifted[i] ?? 0);
       wheel.bump = bumpShare(this.restLength[i]!, length);
       // Rapier turns a wheel with the ground whatever its brake; a locked one is shown standing.
       const turned = c.wheelRotation(i) ?? 0;
@@ -932,7 +971,12 @@ export class VehicleSim {
         else if (wheel.spin < 0.1) wheel.sink -= (wheel.sink - settle) * Math.min(1, travelled / CLIMB_DISTANCE);
         // A spinning tyre polishes snow as much as it digs it.
         wheel.sink = Math.min(Math.max(bottom, settle), wheel.sink + wheel.spin * DIG_RATE * soft * (snow ? SNOW_DIG : 1) * dt);
+        // Bumps lift the wheel as if the ground rose under it; under water and deep snow they are smoothed over.
+        const rough = this.waterUnder[i] ? 0 : (this.ground.roughness?.(x, z) ?? 0) * Math.max(0, 1 - snow / ROUGH_SNOW);
+        this.roughUnder[i] = rough;
+        this.lifted[i] = rough * bumps(x, z);
       } else {
+        this.roughUnder[i] = this.lifted[i] = 0;
         // Lifted clear: out of the rut, and the water drains towards nothing until it lands again.
         wheel.sink = Math.max(0, wheel.sink - dt);
         wheel.water = Math.max(0, wheel.water - DEPTH_RATE * dt * 0.25);
@@ -941,7 +985,7 @@ export class VehicleSim {
       wading = Math.max(wading, wheel.water + wheel.sink);
       const at = this.wheelPosition(i);
       // Air suspension lifts the body by hanging the wheels lower from it.
-      this.controller.setWheelChassisConnectionPointCs(i, { x: at.x, y: this.connectionY[i]! + wheel.sink + wheel.water - this.lift, z: at.z });
+      this.controller.setWheelChassisConnectionPointCs(i, { x: at.x, y: this.connectionY[i]! + wheel.sink + wheel.water - this.lift - (this.lifted[i] ?? 0), z: at.z });
     }
     this.wading = wet ? wading : 0;
 

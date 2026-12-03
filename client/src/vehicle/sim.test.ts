@@ -14,7 +14,7 @@ beforeAll(() => RAPIER.init());
 /** A world with a big flat slab tilted `slope` degrees, rising towards -z (the way a vehicle placed at heading 0 faces). */
 function setup(
   name: string,
-  opts: { slope?: number; ground?: (x: number, z: number) => string; soft?: (x: number, z: number) => number; water?: (x: number, z: number) => number; wet?: number; ice?: number; snow?: number } = {},
+  opts: { slope?: number; ground?: (x: number, z: number) => string; soft?: (x: number, z: number) => number; water?: (x: number, z: number) => number; wet?: number; ice?: number; snow?: number; rough?: number } = {},
 ) {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = DT;
@@ -34,6 +34,7 @@ function setup(
     iceAt: (x, z) => (holes.some((h) => Math.hypot(x - h.x, z - h.z) < 3.5) ? 0 : (opts.ice ?? 0)),
     breakIce: (x, z) => void holes.push({ x, z }),
     snowAt: () => opts.snow ?? 0,
+    roughness: () => opts.rough ?? 0,
   };
   const car = new VehicleSim(RAPIER, world, load(name), probe);
   car.place(0, 0.05, 0, 0);
@@ -284,6 +285,31 @@ describe('water', () => {
 });
 
 const DRY_SECONDS = 4;
+
+describe('forest floor', () => {
+  it('holds a vehicle back, the more the faster it goes, and rocks it over its bumps', () => {
+    const drive = (ground: string, rough: number) => {
+      const { car, run } = setup('lc200', { ground: () => ground, rough });
+      run(1);
+      run(2, { throttle: 1 });
+      // Rolling from side to side (not the pitch of changing gear), at much the same speed on each.
+      let rocking = 0;
+      for (let s = 0; s < 180; s++) {
+        run(DT, { throttle: 1 });
+        rocking += car.body.angvel().z ** 2 / 180;
+      }
+      run(15, { throttle: 1 });
+      return { speed: car.speed, rocking: Math.sqrt(rocking) };
+    };
+    const road = drive('dirt', 0), floor = drive('forest', 0), rough = drive('forest', 0.06);
+    // Harder to roll on than a dirt road, and its bumps hold it back much more at speed.
+    expect(floor.speed).toBeLessThan(road.speed * 0.95);
+    expect(rough.speed).toBeLessThan(road.speed * 0.6);
+    expect(rough.speed).toBeGreaterThan(8);
+    // It rocks over them.
+    expect(rough.rocking).toBeGreaterThan(road.rocking * 3);
+  });
+});
 
 describe('lake ice', () => {
   /** A lake 1.4 m deep from 6 m ahead, its bed level with the ground: ice, if any, is the ground. */

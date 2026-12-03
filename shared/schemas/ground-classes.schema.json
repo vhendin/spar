@@ -60,6 +60,15 @@
         }
       }
     },
+    "rough": {
+      "description": "How uneven each kind of ground is under a tyre (roots, hummocks, stones in the moss): the height of its bumps in metres. The faster a vehicle goes over it, the more the bumps hold it back. Grounds left out are smooth.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 0.3
+      }
+    },
     "water": {
       "description": "Water depth in metres: streams and pools on the surface layer, and how lakes deepen away from the shore.",
       "type": "object",

@@ -11,6 +11,7 @@ import type { VehicleState } from './state';
 const MUDDY: Record<string, [number, number]> = {
   bog: [1, 1],
   dirt: [0.25, 0.9],
+  forest: [0.1, 0.6],
   grass: [0.05, 0.4],
   sand: [0.15, 0.3],
   gravel: [0.02, 0.15],
