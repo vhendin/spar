@@ -11,6 +11,7 @@
 import { hash32 } from '@spar/shared';
 import { WALL_MARGIN, wallDistance2, type Footprints } from './footprints';
 import { bandWeight, type CompiledLayer } from './rules';
+import { vergeAt, type VergeIndex } from './verges';
 
 /** One mask file and one height file that cover the area being placed. */
 export interface GroundData {
@@ -42,6 +43,8 @@ export interface GroundData {
   regionSize: number;
   /** Buildings, which nothing grows in. */
   footprints?: Footprints | null;
+  /** The ways, with their verges kept clear of trees. */
+  verges?: VergeIndex | null;
 }
 
 /** Floats per placed object: x, y, z, size (height in metres), yaw (radians), rand (0..1). */
@@ -126,6 +129,9 @@ export function placeLayer(layer: CompiledLayer, seed: number, x0: number, z0: n
       const biome = g.mask[g.planes.biome * plane + at]!;
       // Nothing grows in open water or on roads, paths and streams.
       if (biome === g.waterId || g.mask[g.planes.road * plane + at]! > 24) continue;
+      // No trees on a verge, only young ones a little further out.
+      const side = layer.roadside && g.verges ? vergeAt(g.verges, x, z) : 0;
+      if (side === 2) continue;
       // Off the buildings, and for some layers thinner round them: yards and room to park.
       let keep = 1;
       if (g.footprints) {
@@ -140,7 +146,8 @@ export function placeLayer(layer: CompiledLayer, seed: number, x0: number, z0: n
       }
 
       const wetness = g.mask[g.planes.wetness * plane + at]! * g.wetnessScale;
-      const canopy = g.mask[g.planes.canopy * plane + at]! * g.canopyScale;
+      let canopy = g.mask[g.planes.canopy * plane + at]! * g.canopyScale;
+      if (side === 1 && canopy > g.verges!.youngHeight) canopy = g.verges!.youngHeight;
       const slope = g.mask[g.planes.slope * plane + at]! * g.slopeScale;
       const y = groundHeight(g, x, z);
       const aboveTreeline = y - g.treeline;

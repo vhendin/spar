@@ -18,8 +18,8 @@ import { loadHorizon } from './terrain/horizon';
 import { loadRegionIndex, loadRegionList, RegionMissingError, regionUrl } from './terrain/region';
 import { Terrain } from './terrain/terrain';
 import { Vegetation } from './vegetation/vegetation';
-import { RULES, SPECIES } from './vegetation/defs';
-import { isTuned, loadTweaks, tuneRules } from './vegetation/tweaks';
+import { ROADSIDE, RULES, SPECIES } from './vegetation/defs';
+import { isTuned, loadTweaks, tuneRoadside, tuneRules } from './vegetation/tweaks';
 import { ChaseCamera } from './vehicle/chaseCamera';
 import { driverEye } from './vehicle/body';
 import { Felling } from './vehicle/felling';
@@ -1141,11 +1141,11 @@ async function start(): Promise<void> {
     let vegetation: Vegetation | null = null;
     if (params.get('plants') !== '0') {
       const bare = [...(vectors.buildings ?? []), ...pois.buildings].map((b): number[][] => b.outline).concat(pois.clear);
-      vegetation = await Vegetation.create(renderer, index, welcome.seed, settings.plantRange, settings.farTreeRange, seeThrough, seasonAt(CALENDAR, seasonStep(environment.dayOfYear())), bare);
+      vegetation = await Vegetation.create(renderer, index, welcome.seed, settings.plantRange, settings.farTreeRange, seeThrough, seasonAt(CALENDAR, seasonStep(environment.dayOfYear())), bare, vectors.roads ?? []);
       scene.add(vegetation.group);
       // Chances changed in the Forest panel (F3, then Y) and not yet saved into defs/.
       const tweaks = loadTweaks();
-      if (isTuned(tweaks)) vegetation.retune(tuneRules(RULES, tweaks));
+      if (isTuned(tweaks)) vegetation.retune(tuneRules(RULES, tweaks), tuneRoadside(ROADSIDE, tweaks));
       // ?atlas=1 stands the far-tree pictures up in front of the start position; ?atlas=normals which way they face.
       if (params.get('atlas') === '1' || params.get('atlas') === 'normals') {
         const board = vegetation.atlasBoard(40, params.get('atlas') === 'normals');
@@ -1533,8 +1533,8 @@ async function start(): Promise<void> {
     }
   }
   // F3, then Y: how much of each layer and species grows.
-  const forest = new ForestPanel(forestRoot, RULES, new Map(SPECIES.map((s) => [s.name, s.title])), loadTweaks(), {
-    change: (t) => world?.vegetation?.retune(tuneRules(RULES, t)),
+  const forest = new ForestPanel(forestRoot, RULES, ROADSIDE, new Map(SPECIES.map((s) => [s.name, s.title])), loadTweaks(), {
+    change: (t) => world?.vegetation?.retune(tuneRules(RULES, t), tuneRoadside(ROADSIDE, t)),
     keepPlace,
     reload: () => location.reload(),
   });

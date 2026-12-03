@@ -4,6 +4,7 @@ export type { GroundClasses } from './generated/ground-classes';
 export type * from './generated/region-def';
 export type * from './generated/region-index';
 export type * from './generated/region-vectors';
+export type * from './generated/roadside';
 export type * from './generated/seasons';
 export type * from './generated/species';
 export type { ObjectDef } from './generated/object';

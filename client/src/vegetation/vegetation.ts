@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import type { RegionIndex, SeasonState, Species, VegetationRules } from '@spar/shared';
-import { RULES, SPECIES } from './defs';
+import type { RegionIndex, Roadside, SeasonState, Species, VegetationRules } from '@spar/shared';
+import { ROADSIDE, RULES, SPECIES } from './defs';
+import type { VergeRoad } from './verges';
 import { generate, SUMMER, type Detail, type MeshData } from './generators';
 import { copyReach, needsCopy, REFILL_MOVE, shownBy } from './coverage';
 import { bakeImpostors, type ImpostorAtlas } from './impostors';
@@ -210,7 +211,7 @@ export class Vegetation {
    */
   /** With `seeThrough`, trees and rocks between the camera and the vehicle turn see-through. */
   /** Plants take the colours of `season`; setSeason changes them later. */
-  /** Nothing grows on the `buildings` outlines. */
+  /** Nothing grows on the `buildings` outlines; no trees on the verges of `roads`. */
   static async create(
     renderer: THREE.WebGPURenderer,
     index: RegionIndex,
@@ -220,8 +221,9 @@ export class Vegetation {
     seeThrough: SeeThrough | null = null,
     season: SeasonState = SUMMER,
     buildings: number[][][] = [],
+    roads: VergeRoad[] = [],
   ): Promise<Vegetation> {
-    const vegetation = new Vegetation(index, seed, range, farRange, seeThrough, season, buildings);
+    const vegetation = new Vegetation(index, seed, range, farRange, seeThrough, season, buildings, roads);
     await vegetation.prepare(renderer);
     return vegetation;
   }
@@ -234,6 +236,7 @@ export class Vegetation {
     private readonly seeThrough: SeeThrough | null,
     season: SeasonState,
     private readonly buildings: number[][][],
+    private readonly roads: VergeRoad[],
   ) {
     this.season = season;
     this.group.name = 'vegetation';
@@ -260,15 +263,15 @@ export class Vegetation {
   }
 
   /**
-   * Places everything again by other chances (the Forest panel): the same layers and
-   * species, other numbers. What stands now stays until its replacement is placed,
-   * nearest first.
+   * Places everything again by other chances and verges (the Forest panel): the same
+   * layers and species, other numbers. What stands now stays until its replacement is
+   * placed, nearest first.
    */
-  retune(rules: VegetationRules): void {
+  retune(rules: VegetationRules, roadside: Roadside): void {
     const fresh = this.compile(rules);
     for (const layer of this.layers) layer.rules = fresh[layer.id]!.rules;
     this.generation++;
-    this.post({ kind: 'layers', layers: this.layers });
+    this.post({ kind: 'layers', layers: this.layers, roadside });
     // Ask again at once rather than after the next move.
     this.lastScan.set(Infinity, 0, Infinity);
   }
@@ -332,7 +335,7 @@ export class Vegetation {
       this.pending.delete(ev.data.id);
       done?.(ev.data);
     };
-    this.post({ kind: 'init', index: this.index, layers: this.layers, seed: this.seed, buildings: this.buildings });
+    this.post({ kind: 'init', index: this.index, layers: this.layers, seed: this.seed, buildings: this.buildings, roads: this.roads, roadside: ROADSIDE });
   }
 
   /**

@@ -535,30 +535,12 @@ def test_sea_is_large_low_water_only():
     assert not sea[:, 80:].any()
 
 
-def test_roads_get_verges_by_size():
-    from osgeo import ogr
+def test_roads_get_widths_by_size():
     from spar_importer.ground import road_for
-    from spar_importer.masks import clear_verges
-    from spar_importer.osm import OsmData, Road
 
     assert road_for({"highway": "primary"})[1] >= 7.5
     assert road_for({"highway": "track", "tracktype": "grade1"})[1] > road_for({"highway": "track", "tracktype": "grade4"})[1]
     assert road_for({"highway": "unclassified", "lanes": "2"})[1] >= 7.5
-
-    def road(kind: str, northing: float) -> Road:
-        line = ogr.CreateGeometryFromWkt(f"LINESTRING (0 {northing}, 400 {northing})")
-        surface, width, drivable = road_for({"highway": kind})
-        return Road(kind, kind, surface, width, drivable, line, {"highway": kind})
-
-    osm = OsmData.__new__(OsmData)
-    osm.roads = [road("primary", 300.0), road("path", 100.0)]
-    canopy = np.full((201, 201), 20.0, dtype=np.float32)
-    clear_verges(osm, canopy, west=0, north=400, spacing=2, size=201)
-    row = lambda northing: int((400 - northing) / 2)  # noqa: E731
-    assert canopy[row(300 + 4 + 7), 100] == 0  # inside the main road's verge
-    assert canopy[row(300 + 4 + 12), 100] <= 4  # young trees only, a bit further out
-    assert canopy[row(300 + 40), 100] == 20.0
-    assert canopy[row(100 + 3), 100] == 20.0  # a path has trees close by
 
 
 def test_road_beds_are_level_across_and_blend_out():

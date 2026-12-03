@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isGroundClasses, isObjectDef, isRegionDef, isSpecies, isVegetationRules, isVehicleDef } from './validate';
+import { isGroundClasses, isObjectDef, isRegionDef, isRoadside, isSpecies, isVegetationRules, isVehicleDef } from './validate';
 
 const defs = join(import.meta.dirname, '../../defs');
 
@@ -129,5 +129,15 @@ describe('defs/vehicles', () => {
     const rpm = def.drivetrain.torqueCurve.map((p) => p[0]!);
     expect(rpm).toEqual([...rpm].sort((a, b) => a - b));
     expect(def.attachments.map((a) => a.name)).toEqual(expect.arrayContaining(['front_tow', 'rear_tow']));
+  });
+});
+
+describe('defs/roadside.json', () => {
+  it('matches the schema, each kind of way in one group only', () => {
+    const roadside: unknown = JSON.parse(readFileSync(join(defs, 'roadside.json'), 'utf8'));
+    expect(isRoadside(roadside), JSON.stringify(isRoadside.errors)).toBe(true);
+    if (!isRoadside(roadside)) return;
+    const kinds = Object.values(roadside.verges).flatMap((g) => Object.keys(g));
+    expect(new Set(kinds).size).toBe(kinds.length);
   });
 });

@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Roadside",
+  "description": "How trees keep back from roads, tracks and paths. Lives in defs/roadside.json. Measured from the way's edge: no trees at all within its verge, only young ones out to `young` times as far.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verges", "other", "young", "youngHeight"],
+  "properties": {
+    "verges": {
+      "description": "Verge in metres by OpenStreetMap highway value, in three groups each with its own slider in the Forest panel. A *_link takes its road's verge.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roads", "tracks", "paths"],
+      "properties": {
+        "roads": { "$ref": "#/definitions/Verges" },
+        "tracks": { "$ref": "#/definitions/Verges" },
+        "paths": { "$ref": "#/definitions/Verges" }
+      }
+    },
+    "other": {
+      "description": "Verge in metres of any other kind of way; it goes with the roads.",
+      "type": "number",
+      "minimum": 0
+    },
+    "young": {
+      "description": "How many verges out from the edge only young trees stand.",
+      "type": "number",
+      "minimum": 1
+    },
+    "youngHeight": {
+      "description": "Metres the young trees grow to at most.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "definitions": {
+    "Verges": {
+      "title": "Verges",
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    }
+  }
+}

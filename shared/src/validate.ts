@@ -14,6 +14,8 @@ import speciesSchema from '../schemas/species.schema.json' with { type: 'json' }
 import vehicleSchema from '../schemas/vehicle.schema.json' with { type: 'json' };
 import seasonsSchema from '../schemas/seasons.schema.json' with { type: 'json' };
 import vegetationRulesSchema from '../schemas/vegetation-rules.schema.json' with { type: 'json' };
+import roadsideSchema from '../schemas/roadside.schema.json' with { type: 'json' };
+import type { Roadside } from './generated/roadside';
 import type { SeasonCalendar } from './generated/seasons';
 import type { ObjectDef } from './generated/object';
 import type { Species } from './generated/species';
@@ -35,3 +37,4 @@ export const isObjectDef = ajv.compile(objectSchema) as ValidateFunction<ObjectD
 export const isVegetationRules = ajv.compile(vegetationRulesSchema) as ValidateFunction<VegetationRules>;
 export const isVehicleDef = ajv.compile(vehicleSchema) as ValidateFunction<VehicleDef>;
 export const isSeasonCalendar = ajv.compile(seasonsSchema) as ValidateFunction<SeasonCalendar>;
+export const isRoadside = ajv.compile(roadsideSchema) as ValidateFunction<Roadside>;

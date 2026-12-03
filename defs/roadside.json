@@ -1,0 +1,28 @@
+{
+  "verges": {
+    "roads": {
+      "motorway": 12,
+      "trunk": 10,
+      "primary": 8,
+      "secondary": 6,
+      "tertiary": 5,
+      "unclassified": 3.5,
+      "residential": 2.5,
+      "living_street": 2,
+      "road": 3,
+      "service": 2
+    },
+    "tracks": {
+      "track": 1.5
+    },
+    "paths": {
+      "path": 0.4,
+      "footway": 0.6,
+      "bridleway": 0.6,
+      "cycleway": 1
+    }
+  },
+  "other": 1,
+  "young": 2,
+  "youngHeight": 4
+}

@@ -100,16 +100,6 @@ for _kind in ("motorway", "trunk", "primary", "secondary", "tertiary"):
 TRACK_WIDTHS = {"grade1": 4.2, "grade2": 3.6, "grade3": 3.0, "grade4": 2.6, "grade5": 2.4}
 LANE_WIDTH = 3.25
 
-# highway value -> metres beside each edge kept clear of trees (ditch, verge, sight clearing).
-# Beyond that, as far again, only young trees grow.
-VERGES: dict[str, float] = {
-    "motorway": 12.0, "trunk": 10.0, "primary": 8.0, "secondary": 6.0, "tertiary": 5.0,
-    "unclassified": 3.5, "residential": 2.5, "living_street": 2.0, "road": 3.0,
-    "service": 2.0, "track": 1.5, "path": 0.4, "footway": 0.6, "bridleway": 0.6, "cycleway": 1.0,
-}
-for _kind in ("motorway", "trunk", "primary", "secondary", "tertiary"):
-    VERGES[f"{_kind}_link"] = VERGES[_kind]
-
 
 SURFACE_TAGS: dict[str, str] = {
     **dict.fromkeys(["asphalt", "paved", "concrete", "concrete:plates", "concrete:lanes", "paving_stones", "sett", "chipseal"], "asphalt"),

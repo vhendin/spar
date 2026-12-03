@@ -1,11 +1,12 @@
 /// <reference lib="webworker" />
 // Vegetation worker: fetches the ground data under a tile or patch and places its objects.
 
-import type { RegionIndex } from '@spar/shared';
+import type { RegionIndex, Roadside } from '@spar/shared';
 import { fetchBytes, fetchUint16, heightFileUrl, maskFileUrl } from '../terrain/region';
 import { footprints, type Footprints } from './footprints';
 import { groupByChunk, placeLayer, type GroundData, type Placement } from './placement';
 import type { CompiledLayer } from './rules';
+import { vergeIndex, type VergeIndex, type VergeRoad } from './verges';
 
 /** Trees and rocks are grouped by chunks of this size inside a tile, for picking those near the camera. */
 export const CHUNK = 64;
@@ -13,8 +14,8 @@ export const CHUNK = 64;
 export const PATCH = 32;
 
 export type VegetationRequest =
-  | { kind: 'init'; index: RegionIndex; layers: CompiledLayer[]; seed: number; buildings: number[][][] }
-  | { kind: 'layers'; layers: CompiledLayer[] }
+  | { kind: 'init'; index: RegionIndex; layers: CompiledLayer[]; seed: number; buildings: number[][][]; roads: VergeRoad[]; roadside: Roadside }
+  | { kind: 'layers'; layers: CompiledLayer[]; roadside: Roadside }
   | { kind: 'tile'; id: number; x: number; z: number }
   | { kind: 'patch'; id: number; x: number; z: number };
 
@@ -30,6 +31,8 @@ let index: RegionIndex;
 let layers: CompiledLayer[] = [];
 let seed = 0;
 let buildings: Footprints | null = null;
+let roads: VergeRoad[] = [];
+let verges: VergeIndex | null = null;
 
 const cache = new Map<string, Promise<Uint8Array | Uint16Array>>();
 function cached<T extends Uint8Array | Uint16Array>(url: string, load: () => Promise<T>): Promise<T> {
@@ -86,6 +89,7 @@ async function groundAt(x: number, z: number): Promise<GroundData> {
     treeline: m.treeline,
     regionSize: index.size,
     footprints: buildings,
+    verges,
   };
 }
 
@@ -106,11 +110,14 @@ self.onmessage = (ev: MessageEvent<VegetationRequest>): void => {
   if (req.kind === 'init') {
     ({ index, layers, seed } = req);
     buildings = footprints(req.buildings, Math.max(0, ...layers.map((l) => l.yard?.thin ?? 0)));
+    roads = req.roads;
+    verges = vergeIndex(roads, req.roadside, index.size);
     return;
   }
   if (req.kind === 'layers') {
     // Other chances, from the Forest panel: the jobs after this place by them.
     layers = req.layers;
+    verges = vergeIndex(roads, req.roadside, index.size);
     return;
   }
   place(req.kind, req.x, req.z).then(

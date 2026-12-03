@@ -5,7 +5,7 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
-### Forest panel (#2, step 1 of 2: density)
+### Forest panel (#2, steps 1 and 2: density, then clearance from roads)
 
 - **Asked and decided (2026-12-03, the user):**
   - A live panel in the game (F3 on, then Y), rather than a settings file for the importer.
@@ -25,11 +25,21 @@ ones move to the bottom with the answer, so the reasoning stays findable.
   - A cell holds one object at most: past about 1 object per cell, more adds nothing (a
     sum above 2.2 in a layer and land cover also fails a defs test). Is 4× enough reach, or
     too much?
+  - The map and the far hillsides still draw the forest from the canopy, which now runs up
+    to the roads: does a road through forest look thinner from afar? (Ways are narrow; it
+    may not show.)
   - Others connected see the forest from defs/, not your tweaks; trees you fell where they
     differ will look odd to them until saved and rebuilt. Fine for a developer's knob?
-- **Next (step 2):** clearance from roads. The verges are baked in by the importer today
-  (canopy cut to 0 beside roads, young trees beyond); they move to the browser, with
-  sliders for roads, tracks and paths, and every area rebuilt once.
+- **Step 2, clearance from roads (done):**
+  - The verges moved from the importer (which cut the canopy to 0 beside every way) to the
+    browser: defs/roadside.json holds the same metres by kind of way, in three groups.
+  - Three sliders, "Trees kept back from": roads, tracks, paths, 0 to 10×, shown in metres for
+    a tertiary road, a track and a footpath (5, 1.5 and 0.4 m from the edge).
+  - Inside a verge no trees at all now. Before, only the trees sized by the canopy went;
+    mountain birch, alder, rowan and the like could stand right at the edge. Out to twice
+    the verge only young trees, at most 4 m tall (as before).
+  - "Save to defs" writes defs/roadside.json too.
+  - Every area rebuilt once, without the verges in its canopy.
 - **Tried in headless Chrome (2026-12-03), at Ottsjö:** trees at 0× left no far trees (117k
   before), 2.5× gave 268k, kept over a reload; "All back to 1×" gave the 117k again. Spruce at
   1.5× saved 0.19 → 0.285 and 0.056 → 0.084 into defs/biomes.json and nothing else, and the

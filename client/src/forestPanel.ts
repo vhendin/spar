@@ -1,10 +1,12 @@
-// The Forest panel (F3, then Y): how much of each layer and species grows, changed while
-// looking at it. The forest round the vehicle is placed again as the sliders move. Kept in
-// this browser only; on the dev server "Save to defs" writes it into defs/biomes.json.
+// The Forest panel (F3, then Y): how much of each layer and species grows, and how far trees
+// keep from roads, tracks and paths, changed while looking at it. The forest round the vehicle
+// is placed again as the sliders move. Kept in this browser only; on the dev server "Save to
+// defs" writes it into defs/biomes.json and defs/roadside.json.
 
-import type { VegetationRules } from '@spar/shared';
+import type { Roadside, VegetationRules } from '@spar/shared';
 import { closeButton } from './ui/dom';
-import { MOST, noTweaks, storeTweaks, tuneRules, type ForestTweaks } from './vegetation/tweaks';
+import { MOST, MOST_VERGE, noTweaks, storeTweaks, tuneRoadside, tuneRules, type ForestTweaks } from './vegetation/tweaks';
+import { vergeOf } from './vegetation/verges';
 
 const LAYER_TITLES: Record<string, string> = {
   trees: 'Trees',
@@ -13,6 +15,15 @@ const LAYER_TITLES: Record<string, string> = {
   shrubs: 'Shrubs',
   ground: 'Grass, sedge and reed',
 };
+
+/** The verge sliders, each shown in metres for a common kind of way in its group. */
+const VERGE_SLIDERS: [group: string, title: string, shownBy: string][] = [
+  ['roads', 'Roads', 'tertiary'],
+  ['tracks', 'Tracks', 'track'],
+  ['paths', 'Paths', 'path'],
+];
+
+type Kind = keyof ForestTweaks;
 
 /** Milliseconds a slider rests before the forest is placed again. */
 const SETTLE = 250;
@@ -27,13 +38,14 @@ export interface ForestPanelActions {
 
 export class ForestPanel {
   private tweaks: ForestTweaks;
-  private readonly sliders: { kind: 'layers' | 'species'; name: string; input: HTMLInputElement; value: HTMLSpanElement }[] = [];
+  private readonly sliders: { kind: Kind; name: string; input: HTMLInputElement; value: HTMLSpanElement; text: (v: number) => string }[] = [];
   private readonly note: HTMLParagraphElement;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly rules: VegetationRules,
+    private readonly roadside: Roadside,
     /** Species titles by name, for the labels. */
     titles: Map<string, string>,
     tweaks: ForestTweaks,
@@ -52,13 +64,14 @@ export class ForestPanel {
       div.textContent = text;
       root.append(div);
     };
-    const slider = (kind: 'layers' | 'species', name: string, text: string): void => {
+    const times = (v: number): string => `${v.toFixed(2)}×`;
+    const slider = (kind: Kind, name: string, title: string, text = times): void => {
       const row = document.createElement('div');
       row.className = 'row';
       const caption = document.createElement('span');
       caption.className = 'name';
-      caption.textContent = text;
-      const input = Object.assign(document.createElement('input'), { type: 'range', min: '0', max: String(MOST), step: '0.05' });
+      caption.textContent = title;
+      const input = Object.assign(document.createElement('input'), { type: 'range', min: '0', max: String(kind === 'verges' ? MOST_VERGE : MOST), step: '0.05' });
       const value = document.createElement('span');
       value.className = 'value';
       row.append(caption, input, value);
@@ -71,11 +84,20 @@ export class ForestPanel {
         this.settle();
       });
       input.addEventListener('change', () => input.blur());
-      this.sliders.push({ kind, name, input, value });
+      this.sliders.push({ kind, name, input, value, text });
     };
 
     label('By layer');
     for (const layer of rules.layers) slider('layers', layer.name, LAYER_TITLES[layer.name] ?? layer.name);
+    label('Trees kept back from');
+    for (const [group, title, kind] of VERGE_SLIDERS) {
+      const metres = vergeOf(roadside, kind);
+      slider('verges', group, title, (v) => `${(metres * v).toFixed(1)} m`);
+    }
+    const about = document.createElement('p');
+    about.className = 'hint';
+    about.textContent = `From the edge of a tertiary road, a track, a footpath; the others in each group grow and shrink with them. Only young trees out to ${roadside.young}× as far.`;
+    root.append(about);
     label('By species');
     const species = [...new Set(rules.rules.map((r) => r.species))].sort((a, b) => (titles.get(a) ?? a).localeCompare(titles.get(b) ?? b));
     for (const name of species) slider('species', name, (titles.get(name) ?? name).replace(/\s*\(.*\)$/, ''));
@@ -125,7 +147,7 @@ export class ForestPanel {
     for (const s of this.sliders) {
       const v = this.tweaks[s.kind][s.name] ?? 1;
       s.input.value = String(v);
-      s.value.textContent = `${v.toFixed(2)}×`;
+      s.value.textContent = s.text(v);
       s.value.classList.toggle('changed', v !== 1);
     }
     this.note.textContent =
@@ -145,24 +167,25 @@ export class ForestPanel {
     else this.timer = setTimeout(apply, SETTLE);
   }
 
-  /** Writes the chances into defs/biomes.json (dev server only) and loads the page again by them. */
+  /** Writes the chances and verges into defs/ (dev server only) and loads the page again by them. */
   private async save(): Promise<void> {
     const kept = this.tweaks;
     const biomes = tuneRules(this.rules, kept, true).rules.map((r) => r.biomes);
+    const roadside = tuneRoadside(this.roadside, kept, true);
     // Forgotten here before the file changes: the dev server may load the page again at once,
     // and the new defs must not be multiplied a second time.
     storeTweaks(noTweaks());
     this.actions.keepPlace();
     this.show('Saving…');
     try {
-      const res = await fetch('/__spar/forest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ biomes }) });
+      const res = await fetch('/__spar/forest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ biomes, roadside }) });
       if (!res.ok) throw new Error(await res.text());
     } catch (err) {
       storeTweaks(kept);
       this.show(`Not saved: ${err instanceof Error ? err.message : String(err)}`);
       return;
     }
-    this.show('Saved to defs/biomes.json. Loading again…');
+    this.show('Saved to defs/. Loading again…');
     this.actions.reload();
   }
 }
