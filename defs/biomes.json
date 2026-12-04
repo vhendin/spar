@@ -3,6 +3,10 @@
     {
       "name": "trees",
       "spacing": 4.5,
+      "clump": {
+        "size": 45,
+        "contrast": 0.5
+      },
       "yard": {
         "clear": 6,
         "thin": 20
@@ -17,6 +21,10 @@
     {
       "name": "rocks",
       "spacing": 11,
+      "clump": {
+        "size": 30,
+        "contrast": 0.8
+      },
       "yard": {
         "clear": 4,
         "thin": 12
@@ -30,6 +38,10 @@
     {
       "name": "debris",
       "spacing": 3.2,
+      "clump": {
+        "size": 20,
+        "contrast": 0.5
+      },
       "batch": "tile",
       "ranges": {
         "full": 60,
@@ -39,6 +51,10 @@
     {
       "name": "shrubs",
       "spacing": 2.2,
+      "clump": {
+        "size": 14,
+        "contrast": 0.85
+      },
       "batch": "patch",
       "ranges": {
         "full": 90
@@ -47,6 +63,10 @@
     {
       "name": "ground",
       "spacing": 0.8,
+      "clump": {
+        "size": 6,
+        "contrast": 0.85
+      },
       "batch": "patch",
       "ranges": {
         "full": 45

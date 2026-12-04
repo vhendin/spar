@@ -17,6 +17,17 @@
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
           "spacing": { "description": "Grid cell size in metres: at most one object per cell.", "type": "number", "exclusiveMinimum": 0 },
+          "clump": {
+            "title": "LayerClump",
+            "description": "Growing in patches instead of evenly: each species' chance rises and falls over patches about `size` metres across, between 1 - `contrast` and 1 + `contrast` times its rule's, so plants of a kind stand together, with gaps between.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["size", "contrast"],
+            "properties": {
+              "size": { "type": "number", "exclusiveMinimum": 0 },
+              "contrast": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          },
           "yard": {
             "title": "LayerYard",
             "description": "Room kept round buildings: nothing of this layer within `clear` metres of a wall, thinning out to the usual chance at `thin`.",

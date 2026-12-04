@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Species, VegetationRules } from '@spar/shared';
-import { groundHeight, groupByChunk, placeLayer, STRIDE, type GroundData, type Placement } from './placement';
+import { groundHeight, groupByChunk, patchiness, placeLayer, STRIDE, type GroundData, type Placement } from './placement';
 import { footprints } from './footprints';
 import { bandWeight, compileRules } from './rules';
 
@@ -221,5 +221,64 @@ describe('groupByChunk', () => {
     }
     const after = new Set(Array.from({ length: p.count }, (_, n) => `${p.cells[n * 2]},${p.cells[n * 2 + 1]},${p.species[n]},${p.data[n * STRIDE]}`));
     expect(after).toEqual(before);
+  });
+});
+
+describe('patchiness', () => {
+  it('ranges from 1 - contrast to 1 + contrast, about 1 on average, and smoothly', () => {
+    let sum = 0, low = 0, high = 0, jump = 0;
+    const n = 200;
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const v = patchiness(7, 4, 2, i * 1.3, j * 1.3, 10, 0.8);
+        expect(v).toBeGreaterThanOrEqual(0.2 - 1e-9);
+        expect(v).toBeLessThanOrEqual(1.8 + 1e-9);
+        sum += v;
+        if (v < 0.6) low++;
+        if (v > 1.4) high++;
+        jump = Math.max(jump, Math.abs(v - patchiness(7, 4, 2, i * 1.3 + 0.1, j * 1.3, 10, 0.8)));
+      }
+    expect(sum / (n * n)).toBeCloseTo(1, 1);
+    // Sharpened: much of the ground is clearly in a patch or a gap.
+    expect(low / (n * n)).toBeGreaterThan(0.15);
+    expect(high / (n * n)).toBeGreaterThan(0.15);
+    expect(jump).toBeLessThan(0.2);
+  });
+
+  it('differs between species', () => {
+    const a = Array.from({ length: 50 }, (_, i) => patchiness(7, 4, 1, i * 3, 0, 10, 1));
+    const b = Array.from({ length: 50 }, (_, i) => patchiness(7, 4, 2, i * 3, 0, 10, 1));
+    expect(a).not.toEqual(b);
+  });
+
+  it('gathers each species of a layer into patches, keeping about as many plants', () => {
+    const clumped = layer('shrubs');
+    const even = { ...clumped, clump: null };
+    // How unevenly each species is spread over blocks of 5 by 5 cells: the variance of its
+    // count per block over the mean (1 when scattered at random, more when gathered).
+    const spread = (p: Placement) => {
+      const counts = new Map<string, number>();
+      for (let n = 0; n < p.count; n++) {
+        const key = `${p.species[n]},${Math.floor(p.cells[n * 2]! / 5)},${Math.floor(p.cells[n * 2 + 1]! / 5)}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      let out = 0;
+      for (const kind of new Set(p.species)) {
+        const blocks = 12 * 12; // 132 m in blocks of 11 m
+        let sum = 0, squares = 0;
+        for (const [key, c] of counts) if (key.startsWith(`${kind},`)) {
+          sum += c;
+          squares += c * c;
+        }
+        const mean = sum / blocks;
+        out = Math.max(out, (squares / blocks - mean * mean) / mean);
+      }
+      return out;
+    };
+    const a = placeLayer(even, 7, 0, 0, 132, 132, forest);
+    const b = placeLayer(clumped, 7, 0, 0, 132, 132, forest);
+    expect(spread(b)).toBeGreaterThan(spread(a) * 2);
+    expect(b.count).toBeGreaterThan(a.count * 0.8);
+    expect(b.count).toBeLessThan(a.count * 1.2);
   });
 });

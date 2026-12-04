@@ -35,6 +35,8 @@ export interface CompiledLayer {
   ranges: { full: number; low?: number; impostor?: number };
   /** Nothing within `clear` metres of a wall, thinning out to the usual chance at `thin`. */
   yard: { clear: number; thin: number } | null;
+  /** Each species grows in patches about `size` metres across (see placement's patchiness). */
+  clump: { size: number; contrast: number } | null;
   /** Kept off the verges of roads, tracks and paths (defs/roadside.json): the trees. */
   roadside: boolean;
   rules: CompiledRule[];
@@ -60,6 +62,7 @@ export function compileRules(rules: VegetationRules, species: Species[], biomes:
     batch: layer.batch,
     ranges: layer.ranges,
     yard: layer.yard ?? null,
+    clump: layer.clump ?? null,
     roadside: layer.name === 'trees',
     rules: rules.rules
       .filter((r) => r.layer === layer.name)

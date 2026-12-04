@@ -16,12 +16,20 @@ export interface VegetationLayer {
    * Grid cell size in metres: at most one object per cell.
    */
   spacing: number;
+  clump?: LayerClump;
   yard?: LayerYard;
   /**
    * tile = placed per 256 m world tile and kept far out; patch = placed per 32 m patch near the camera only.
    */
   batch: 'tile' | 'patch';
   ranges: LayerRanges;
+}
+/**
+ * Growing in patches instead of evenly: each species' chance rises and falls over patches about `size` metres across, between 1 - `contrast` and 1 + `contrast` times its rule's, so plants of a kind stand together, with gaps between.
+ */
+export interface LayerClump {
+  size: number;
+  contrast: number;
 }
 /**
  * Room kept round buildings: nothing of this layer within `clear` metres of a wall, thinning out to the usual chance at `thin`.

@@ -68,6 +68,28 @@ function next(): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/**
+ * How much of a species grows here, from 1 - contrast to 1 + contrast: smooth value noise
+ * over a lattice `size` metres across, its own for each layer and species, sharpened so
+ * that most ground is clearly in a patch or a gap. Only + - * / on the way.
+ */
+export function patchiness(seed: number, layer: number, species: number, x: number, z: number, size: number, contrast: number): number {
+  const shift = hash32(seed, 0x636c, layer, species);
+  // Shifted per species so patches of different kinds do not line up.
+  const u = x / size + (shift & 0xffff) / 65536;
+  const v = z / size + (shift >>> 16) / 65536;
+  const i = Math.floor(u), j = Math.floor(v);
+  const fu = u - i, fv = v - j;
+  const corner = (a: number, b: number) => hash32(seed, 0x636d, layer, species, a, b) / 4294967296;
+  const su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv);
+  const top = corner(i, j) + (corner(i + 1, j) - corner(i, j)) * su;
+  const bottom = corner(i, j + 1) + (corner(i + 1, j + 1) - corner(i, j + 1)) * su;
+  let t = top + (bottom - top) * sv;
+  t = t * t * (3 - 2 * t);
+  t = t * t * (3 - 2 * t);
+  return 1 - contrast + 2 * contrast * t;
+}
+
 /** Ground height in metres at a local position, interpolated between samples. */
 export function groundHeight(g: GroundData, x: number, z: number): number {
   const last = g.heightSide - 2 * g.heightApron - 1;
@@ -160,6 +182,7 @@ export function placeLayer(layer: CompiledLayer, seed: number, x0: number, z0: n
           // A tree sized by the canopy needs a canopy to be sized by.
           if (rule.canopy > 0 && canopy < 2) w = 0;
           else w *= bandWeight(rule.wetness, wetness) * bandWeight(rule.slope, slope) * bandWeight(rule.elevation, aboveTreeline);
+          if (w > 0 && layer.clump) w *= patchiness(seed, layer.id, rule.species, x, z, layer.clump.size, layer.clump.contrast);
         }
         weights[r] = w;
         total += w;

@@ -5,6 +5,40 @@ ones move to the bottom with the answer, so the reasoning stays findable.
 
 ## Open
 
+### Flat-looking ground: relief and patches (2f6d331 and this commit)
+
+- **Asked (2026-12-04, the user):** the forest looked best with the plants turned all the way
+  up in the forest panel; flat ground lacks something. Suggestions, and the user said to go ahead.
+- **Why it looks flat:** the height model has a sample every metre or more, so nothing smaller
+  exists in the ground; its shading varied the colour only, so it caught light like a table.
+- **Done:**
+  - **Relief (shading only):** hummocks (22 cm high, cells of 2.6 m), roots and tufts (7 cm,
+    0.8 m) and a fine grain (2 cm, 0.28 m) tilt the light the ground catches and darken its
+    hollows (up to 22 %). By land cover: clear-cuts 1.2, forest 1, wetland, scree and regrowth
+    0.9, scrub 0.8, heath 0.75, grassland 0.4, farmland 0.15; none on roads, paths and water.
+    Fades out between 35 and 160 m. Bare rock and snow still follow the real slope. The
+    physics' bumps (step 1 of #6, 6 cm) are not the same field; the drawn ones are bigger.
+  - **Patches:** every layer in `defs/biomes.json` has a `clump`: each species' chance rises
+    and falls over patches `size` metres across, between 1 − `contrast` and 1 + `contrast`
+    times its rule's. Blueberry carpets, heather and grass in their own patches, with gaps;
+    groves of spruce among the pine, and rocks gathered in boulder fields. About as many plants
+    as before. Ground cover 6 m 0.85, shrubs 14 m 0.85, stumps and slash 20 m 0.5, rocks 30 m
+    0.8, trees 45 m 0.5. Changes where every tree and rock stands.
+  - Tried in the tests only. The ground shader reads its noise nine more times a pixel: worth
+    a benchmark.
+- **Open:**
+  - Do the sizes and contrasts look right? Relief too strong or too weak, especially at a low sun?
+  - Should the forest panel get sliders for the clumping?
+  - The rest of the suggestions, not started:
+    - **Glacial boulders:** half-buried, moss-capped rocks, sometimes in boulder fields; with
+      step 3 of #6 (solid rocks).
+    - **Root plates and their pits** where a tree blew over; with #8 (windthrow).
+    - **Anthills, mossy stumps, rotting logs:** small landmarks to read distance by.
+    - **Forestry ditches:** straight drainage ditches across flat forest and bog edges; an
+      obstacle to drive too.
+    - **Darkening at the foot** of plants, rocks and trunks, so they stand in the ground.
+    - **Low mist in hollows** at dawn, dusk and after rain.
+
 ### More interesting driving: suggestions (2026-12-03)
 
 - **Asked:** other ways to make the driving more interesting.
@@ -22,7 +56,7 @@ ones move to the bottom with the answer, so the reasoning stays findable.
     seen from the drone or by stopping to look.
 - **Open:** whether and when to take any of these up.
 
-### Woodland undergrowth (#6, this commit; step 2 of 4)
+### Woodland undergrowth (#6, 5fcd474; step 2 of 4)
 
 - **Asked and decided (2026-12-03, the user):** undergrowth only slows the vehicle; no
   sideways shove from a bush hit off-centre, for now.
