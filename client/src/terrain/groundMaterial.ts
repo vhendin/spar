@@ -3,10 +3,13 @@
 // that follows the season, longest on north-facing slopes. Lakes, pools and streams are
 // drawn as water: the sky mirrored at low angles, ripples running with the wind, sparkles
 // of sun, light shallows and darker depths, foam at the shore and white water on steep streams.
+// Natural ground is never flat underfoot: hummocks, roots and tufts, finer than the height
+// model, tilt the light it catches and darken its hollows (shading only, by land cover).
 
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, cameraPosition, clamp, dot, float, floor, fract, int, ivec2, max, mix, mx_noise_float, normalWorld, positionLocal, positionWorld,
+  Fn, If, cameraPosition, cameraViewMatrix, clamp, dot, float, floor, fract, int, ivec2, max, mix, mx_noise_float, normalWorldGeometry as normalWorld,
+  positionLocal, positionWorld,
   pow, reflect, select, smoothstep, texture, time, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { cloudShadow } from '../sky/clouds';
@@ -94,6 +97,26 @@ const BIOME_KEY: Record<string, number> = {
   grassland: 0x8fd14f, farmland: 0xe6d96a, water: 0x2f6fe0, scrub: 0x4fa37a, built_up: 0xd66a6a, sand: 0xf0e0a0,
   clearcut: 0xff8c1a, regrowth: 0xb8ff3c,
 };
+/**
+ * How uneven the ground of each land cover is to look at, 0 smooth to about 1 (hummocks a
+ * quarter of a metre high a few metres apart, roots and tufts between them). Shading only.
+ */
+const BIOME_RELIEF: Record<string, number> = {
+  unknown: 0.5, forest: 1, wetland: 0.9, bare_rock: 0.5, scree: 0.9, heath: 0.75, grassland: 0.4, farmland: 0.15,
+  water: 0, scrub: 0.8, built_up: 0.2, sand: 0.3, clearcut: 1.2, regrowth: 0.9,
+};
+/** Hummocks: metres high, and metres across a noise cell; then roots and tufts, and the finest grain. */
+const RELIEF = [
+  { height: 0.22, cell: 2.6 },
+  { height: 0.07, cell: 0.8 },
+  { height: 0.02, cell: 0.28 },
+] as const;
+/** Metres from the camera over which the relief fades out (further, it would only shimmer). */
+const RELIEF_NEAR = 35;
+const RELIEF_FAR = 160;
+/** How much darker the deepest hollow is, and lighter the highest top, as a share. */
+const HOLLOW_SHADE = 0.22;
+
 const SURFACE_KEY: Record<string, number> = {
   none: 0x202020, asphalt: 0xffffff, gravel: 0xffc34d, dirt: 0xc46a2b, trail: 0xff5fa2, boardwalk: 0x5fd0ff,
   stream: 0x2f6fe0, pool: 0x1ad1c4,
@@ -198,7 +221,9 @@ export class GroundShading {
     this.autumnColors = uniformArray<'vec3'>(colors(biomes, { ...BIOME_COLORS, ...AUTUMN_BIOME_COLORS }), 'vec3');
     this.dormantColors = uniformArray<'vec3'>(colors(biomes, { ...BIOME_COLORS, ...DORMANT_BIOME_COLORS }), 'vec3');
     this.surfaceColors = uniformArray<'vec3'>(colors(surfaces, SURFACE_COLORS), 'vec3');
-    this.biomeKey = uniformArray<'vec3'>(colors(biomes, BIOME_KEY), 'vec3');
+    // The key colour for the raw view, and the relief in w: one buffer for both (see surfaceProps).
+    const relief = byId(biomes, BIOME_RELIEF, 0.5);
+    this.biomeKey = uniformArray<'vec4'>(colors(biomes, BIOME_KEY).map((c, i) => new THREE.Vector4(c.x, c.y, c.z, relief[i])), 'vec4');
     this.surfaceKey = uniformArray<'vec3'>(colors(surfaces, SURFACE_KEY), 'vec3');
     const rough = byId(surfaces, SURFACE_ROUGHNESS, -1);
     const water = byId(surfaces, SURFACE_WATER, 0);
@@ -371,7 +396,23 @@ export class GroundShading {
     const roadColor = roadBase.mul(tint.mul(0.6).add(0.4)).mul(float(1).sub(this.wet.mul(0.35)));
     // A wet road shines far more than wet moss.
     const roadRough = select(fixedRough.greaterThanEqual(0), fixedRough, float(1).sub(this.wet.mul(0.6)));
-    const bare = vec4(mix(natural.xyz, roadColor, onRoad), mix(natural.w, roadRough, onRoad));
+
+    // Relief: a height field of hummocks, roots and tufts (metres), its slope by differences a
+    // little apart, scaled by the land cover's unevenness and left off roads and water, and
+    // faded out with distance. It tilts the normal and shades the hollows.
+    const reliefOf = (t: THREE.Node<'vec4'>) => this.biomeKey.element(int(t.x.mul(255).add(0.5))).w;
+    const channel = ['x', 'y', 'z'] as const;
+    const heightAt = (p: THREE.Node<'vec2'>): THREE.Node<'float'> =>
+      RELIEF.reduce<THREE.Node<'float'>>((sum, { height, cell }, i) => sum.add(noise4(p.div(cell).add(i * 7.3))[channel[i]!].mul(height)), float(0));
+    const step = 0.12;
+    const h0 = heightAt(ground);
+    const slope = vec2(heightAt(ground.add(vec2(step, 0))).sub(h0), heightAt(ground.add(vec2(0, step))).sub(h0)).div(step);
+    const unevenness = mix(mix(reliefOf(g.t00), reliefOf(g.t10), gBlend.x), mix(reliefOf(g.t01), reliefOf(g.t11), gBlend.x), gBlend.y)
+      .mul(float(1).sub(onRoad))
+      .mul(float(1).sub(smoothstep(RELIEF_NEAR, RELIEF_FAR, cameraPosition.sub(positionWorld).length())));
+    const tilted = normalWorld.sub(vec3(slope.x, 0, slope.y).mul(unevenness)).normalize();
+    const hollow = float(1).add(h0.div(RELIEF[0].height + RELIEF[1].height).clamp(-1, 1).mul(HOLLOW_SHADE).mul(unevenness));
+    const bare = vec4(mix(natural.xyz.mul(hollow), roadColor, onRoad), mix(natural.w, roadRough, onRoad));
 
     const snowColorNode = () => vec3(0.86, 0.9, 0.95).mul(float(0.96).add(mx_noise_float(ground.mul(0.7)).mul(0.04)));
     // Snow: above the line, more so facing north and in the hollows the noise picks out; none on
@@ -503,7 +544,7 @@ export class GroundShading {
     const view = this.view;
     const raw = select(
       view.lessThan(1.5),
-      this.biomeKey.element(int(t00.x.mul(255).add(0.5))),
+      this.biomeKey.element(int(t00.x.mul(255).add(0.5))).xyz,
       select(
         view.lessThan(2.5),
         this.surfaceKey.element(int(packed.div(32).floor())),
@@ -519,6 +560,9 @@ export class GroundShading {
     const material = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
     material.colorNode = select(plain, shaded.xyz, raw).add(perMesh);
     material.roughnessNode = select(plain, shaded.w, 1);
+    // Water lies flat; the raw views show the plain slope.
+    const surface = mix(tilted, normalWorld, select(plain, shoreline, float(1))).normalize();
+    material.normalNode = cameraViewMatrix.mul(vec4(surface, 0)).xyz.normalize();
     material.emissiveNode = select(plain, waterGlow, vec3(0));
     return material;
   }
